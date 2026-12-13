@@ -7,66 +7,83 @@ import { HapticsManager } from '../../utils/HapticsManager';
 
 const T = TravelTheme.colors;
 
-// Explicit 4-tab sequence: Home, Learn, Translate, Profile
 const PRIMARY_TABS = [
   {
     name: 'index',
     label: 'Home',
+    pillBg: T.violetSoft,
+    activeColor: T.violetDark,
     icon: (props: any) => <Home {...props} />,
   },
   {
     name: 'survival',
     label: 'Learn',
+    pillBg: T.mintSoft,
+    activeColor: T.mintDark,
     icon: (props: any) => <BookOpen {...props} />,
   },
   {
     name: 'practice',
     label: 'Translate',
+    pillBg: T.yellowSoft,
+    activeColor: T.slate,
     icon: (props: any) => <Languages {...props} />,
   },
   {
     name: 'profile',
     label: 'Profile',
+    pillBg: T.pinkSoft,
+    activeColor: T.pinkDark,
     icon: (props: any) => <User {...props} />,
   },
 ];
 
-function PremiumTabBar({ state, descriptors, navigation }: any) {
+function MobileGeometricTabBar({ state, navigation }: any) {
   const currentRouteName = state.routes[state.index]?.name;
 
   return (
-    <View style={styles.wrapper}>
-      <View style={styles.bar}>
-        {PRIMARY_TABS.map((tab) => {
-          const isFocused = currentRouteName === tab.name;
-          const color = isFocused ? T.postmark : T.textMuted;
+    <View style={styles.bar}>
+      {PRIMARY_TABS.map((tab) => {
+        const isFocused = currentRouteName === tab.name;
+        const iconColor = isFocused ? T.slate : T.slateMuted;
 
-          const onPress = () => {
-            HapticsManager.light();
-            if (!isFocused) {
-              navigation.navigate(tab.name);
-            }
-          };
+        const onPress = () => {
+          HapticsManager.light();
+          if (!isFocused) {
+            navigation.navigate(tab.name);
+          }
+        };
 
-          return (
-            <TouchableOpacity
-              key={tab.name}
-              onPress={onPress}
-              style={styles.tab}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityState={isFocused ? { selected: true } : {}}
+        return (
+          <TouchableOpacity
+            key={tab.name}
+            onPress={onPress}
+            style={styles.tab}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityState={isFocused ? { selected: true } : {}}
+          >
+            <View
+              style={[
+                styles.iconPill,
+                isFocused && [
+                  styles.iconPillActive,
+                  { backgroundColor: tab.pillBg },
+                ],
+              ]}
             >
-              <View style={[styles.iconPill, isFocused && styles.iconPillActive]}>
-                {tab.icon({ size: 20, color, strokeWidth: isFocused ? 2.5 : 1.8 })}
-              </View>
-              <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+              {tab.icon({
+                size: 20,
+                color: iconColor,
+                strokeWidth: isFocused ? 2.5 : 2,
+              })}
+            </View>
+            <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 }
@@ -74,7 +91,7 @@ function PremiumTabBar({ state, descriptors, navigation }: any) {
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <PremiumTabBar {...props} />}
+      tabBar={(props) => <MobileGeometricTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
@@ -87,47 +104,42 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 20 : 12,
-    left: 20,
-    right: 20,
-  },
   bar: {
     flexDirection: 'row',
-    backgroundColor: T.surface,
-    borderRadius: 22,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    backgroundColor: T.white,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 22 : 10,
+    paddingHorizontal: 10,
     justifyContent: 'space-around',
     alignItems: 'center',
-    borderColor: T.sandLine,
-    borderWidth: 1,
-    ...TravelTheme.shadows.raised,
+    borderTopWidth: 1.5,
+    borderTopColor: T.slate,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 3,
   },
   iconPill: {
-    width: 40,
+    width: 48,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
   iconPillActive: {
-    backgroundColor: T.primaryLight,
+    borderColor: T.slate,
   },
   tabLabel: {
-    fontSize: 10,
-    fontFamily: 'Inter_600SemiBold',
-    color: T.textMuted,
+    fontSize: 10.5,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slateMuted,
   },
   tabLabelActive: {
-    color: T.postmark,
-    fontFamily: 'Inter_700Bold',
+    color: T.slate,
+    fontFamily: 'Outfit_700Bold',
   },
 });

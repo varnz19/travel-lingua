@@ -17,12 +17,36 @@ import {
   Spectral_700Bold,
   Spectral_800ExtraBold,
 } from '@expo-google-fonts/spectral';
+import {
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  Outfit_800ExtraBold,
+} from '@expo-google-fonts/outfit';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { TravelTheme } from '../constants/TravelTheme';
 
 SplashScreen.preventAutoHideAsync();
 
+const T = TravelTheme.colors;
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    Outfit_800ExtraBold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -58,20 +82,22 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? '#EAE5D9' : TravelTheme.colors.paper,
+    backgroundColor: Platform.OS === 'web' ? '#F5F2EA' : T.cream,
   },
   mobileFrame: {
     flex: 1,
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 430,
     alignSelf: 'center',
-    backgroundColor: TravelTheme.colors.paper,
+    backgroundColor: T.cream,
     ...Platform.select({
       web: {
-        boxShadow: '0px 0px 24px rgba(27, 42, 47, 0.12)' as any,
+        borderLeftWidth: 1,
+        borderRightWidth: 1,
+        borderColor: '#E6E1D6',
         height: '100%' as any,
         overflow: 'hidden',
-      }
-    })
-  }
+      },
+    }),
+  },
 });
