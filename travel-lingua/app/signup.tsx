@@ -1,41 +1,40 @@
-import React, { useState, useContext } from 'react';
+import { useRouter } from 'expo-router';
 import {
-  View,
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  Plane,
+  Search,
+  User,
+  X,
+} from 'lucide-react-native';
+import React, { useContext, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  ScrollView,
-  Modal,
-  FlatList
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { ProfileContext } from '../context/ProfileContext';
-import { TravelTheme } from '../constants/TravelTheme';
 import { AnimatedPressable } from '../components/AnimatedPressable';
+import { GeometricCanvas } from '../components/GeometricShapes';
+import { TravelTheme } from '../constants/TravelTheme';
+import { ProfileContext } from '../context/ProfileContext';
 import { HapticsManager } from '../utils/HapticsManager';
-import {
-  Plane,
-  Mail,
-  Phone,
-  Lock,
-  User,
-  Eye,
-  EyeOff,
-  Search,
-  X,
-  ArrowRight,
-  ArrowLeft,
-  Calendar,
-  Compass,
-  MapPin,
-  CheckCircle2,
-  Globe
-} from 'lucide-react-native';
 
 const T = TravelTheme.colors;
 
@@ -66,18 +65,16 @@ export default function SignupScreen() {
   const { signup } = useContext(ProfileContext);
 
   const [step, setStep] = useState<1 | 1.5 | 2 | 3>(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Step 1 states
   const [contactType, setContactType] = useState<'email' | 'phone'>('email');
   const [emailInput, setEmailInput] = useState('');
 
-  // Phone state
   const [selectedCountry, setSelectedCountry] = useState(COUNTRY_CODES[0]);
   const [phoneInput, setPhoneInput] = useState('');
   const [showCountryPicker, setShowCountryPicker] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
 
-  // OTP state
   const [generatedOtp, setGeneratedOtp] = useState('');
   const [otpInput, setOtpInput] = useState(['', '', '', '', '', '']);
 
@@ -89,30 +86,29 @@ export default function SignupScreen() {
   const otpRef5 = React.useRef<TextInput>(null);
   const otpRefs = [otpRef0, otpRef1, otpRef2, otpRef3, otpRef4, otpRef5];
 
-  // Step 2 states
   const [nameInput, setNameInput] = useState('');
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Step 3 states
   const [selectedLang, setSelectedLang] = useState('Japanese');
   const [destination, setDestination] = useState('Tokyo, Japan');
   const [departureDate, setDepartureDate] = useState('2026-08-25');
-  const [duration, setDuration] = useState('14 days');
-  const [purpose, setPurpose] = useState('Backpacking');
+  const [duration] = useState('14 days');
+  const [purpose] = useState('Backpacking');
 
   const languages = [
     { name: 'Japanese', flag: '🇯🇵' },
     { name: 'Spanish', flag: '🇪🇸' },
     { name: 'French', flag: '🇫🇷' },
     { name: 'German', flag: '🇩🇪' },
-    { name: 'Italian', flag: '🇮🇹' }
+    { name: 'Italian', flag: '🇮🇹' },
   ];
 
-  const filteredCountries = COUNTRY_CODES.filter(c =>
-    c.name.toLowerCase().includes(countrySearch.toLowerCase()) ||
-    c.code.includes(countrySearch)
+  const filteredCountries = COUNTRY_CODES.filter(
+    (c) =>
+      c.name.toLowerCase().includes(countrySearch.toLowerCase()) ||
+      c.code.includes(countrySearch)
   );
 
   const handleSendOtp = () => {
@@ -134,7 +130,9 @@ export default function SignupScreen() {
     setOtpInput(['', '', '', '', '', '']);
 
     if (Platform.OS === 'web') {
-      alert(`📱 OTP Sent\n\nYour verification code is: ${otp}\n\n(In production, this would arrive via SMS/Email)`);
+      alert(
+        `📱 OTP Sent\n\nYour verification code is: ${otp}\n\n(In production, this would arrive via SMS/Email)`
+      );
       setStep(1.5);
     } else {
       Alert.alert(
@@ -171,460 +169,855 @@ export default function SignupScreen() {
     }
   };
 
+  const evaluatePassword = (pwd: string) => {
+    const p = pwd || '';
+    const hasMinLength = p.length >= 8;
+    const hasLower = /[a-z]/.test(p);
+    const hasUpper = /[A-Z]/.test(p);
+    const hasNumber = /[0-9]/.test(p);
+    const hasSpecial = /[^A-Za-z0-9]/.test(p);
+
+    let score = 0;
+    if (hasMinLength) score += 1;
+    if (hasLower && hasUpper) score += 1;
+    if (hasNumber) score += 1;
+    if (hasSpecial) score += 1;
+    if (p.length >= 12) score += 1;
+
+    let label = 'Too Short';
+    let color = T.coral;
+
+    if (!hasMinLength) {
+      label = `${p.length}/8 chars`;
+      color = T.coral;
+    } else if (score <= 2) {
+      label = 'Weak';
+      color = T.yellowDark;
+    } else if (score === 3) {
+      label = 'Good';
+      color = T.yellow;
+    } else if (score >= 4) {
+      label = 'Strong';
+      color = T.mintDark;
+    }
+
+    return {
+      score,
+      label,
+      color,
+      hasMinLength,
+      hasLower,
+      hasUpper,
+      hasNumber,
+      hasSpecial,
+    };
+  };
+
+  const passwordStrength = evaluatePassword(passwordInput);
+
   const handleStep2Next = () => {
     if (!nameInput.trim() || !usernameInput.trim() || !passwordInput.trim()) {
       Alert.alert('Required', 'Please fill in Name, Username, and Password to proceed.');
+      return;
+    }
+    if (passwordInput.trim().length < 8) {
+      Alert.alert('Password Too Short', 'Password must be at least 8 characters long.');
+      return;
+    }
+    if (passwordStrength.score < 2) {
+      Alert.alert(
+        'Weak Password',
+        'Please create a stronger password by including numbers or uppercase letters.'
+      );
       return;
     }
     HapticsManager.medium();
     setStep(3);
   };
 
-  const handleSignup = () => {
-    HapticsManager.success();
+  const handleSignup = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    HapticsManager.medium();
+
     const signupData = {
       phoneNumber: contactType === 'phone' ? `${selectedCountry.code} ${phoneInput.trim()}` : '',
       email: contactType === 'email' ? emailInput.trim() : '',
       name: nameInput.trim(),
       username: usernameInput.trim(),
       password: passwordInput.trim(),
-      learningLanguage: selectedLang
+      learningLanguage: selectedLang,
     };
 
     const tripData = {
       destination: destination || 'Tokyo, Japan',
       departureDate: departureDate || '2026-08-25',
       duration: duration || '14 days',
-      purpose: purpose || 'Backpacking'
+      purpose: purpose || 'Backpacking',
     };
 
-    signup(signupData, tripData);
-    setTimeout(() => router.replace('/(tabs)'), 50);
+    const result = await signup(signupData, tripData);
+    setIsSubmitting(false);
+
+    if (result && result.success) {
+      HapticsManager.success();
+      router.replace('/(tabs)');
+    } else {
+      const errorMsg = result?.error || 'Registration failed. Please try again.';
+      if (Platform.OS === 'web') {
+        alert(`Error: ${errorMsg}`);
+      } else {
+        Alert.alert('Registration Error', errorMsg);
+      }
+    }
   };
+
+  const currentStepIdx = step <= 1.5 ? 1 : step;
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.brandContainer}>
-            <View style={styles.postmarkBadge}>
-              <Plane size={24} color={T.postmark} strokeWidth={2.2} />
+      <GeometricCanvas>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          {/* Native App Top Navigation Bar */}
+          <View style={styles.topNav}>
+            <TouchableOpacity
+              style={styles.navBackBtn}
+              onPress={() => {
+                if (step === 3) setStep(2);
+                else if (step === 2) setStep(1);
+                else if (step === 1.5) setStep(1);
+                else router.back();
+              }}
+            >
+              <ArrowLeft size={18} color={T.slate} strokeWidth={2.4} />
+            </TouchableOpacity>
+
+            {/* Clean Segmented Progress Bar */}
+            <View style={styles.progressTrack}>
+              {[1, 2, 3].map((s) => (
+                <View
+                  key={s}
+                  style={[
+                    styles.progressBarSegment,
+                    currentStepIdx >= s && styles.progressBarSegmentActive,
+                  ]}
+                />
+              ))}
             </View>
-            <Text style={styles.brandTitle}>TRAVEL-LINGUA</Text>
-            <Text style={styles.brandSubtitle}>NEW PASSENGER REGISTRATION</Text>
+
+            <Text style={styles.stepCounterText}>{currentStepIdx}/3</Text>
           </View>
 
-          {/* ── STEP 1: Contact Input ──────────────────────── */}
-          {step === 1 && (
-            <View style={styles.card}>
-              <View style={styles.notchLeft} />
-              <View style={styles.notchRight} />
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            {/* ── STEP 1: Contact Input ── */}
+            {step === 1 && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Create Your Account</Text>
+                <Text style={styles.cardSubtitle}>Choose how you would like to verify</Text>
 
-              <Text style={styles.boardingTag}>STEP 1 OF 3 • CONTACT</Text>
-              <Text style={styles.cardTitle}>Begin Flight Prep</Text>
-              <Text style={styles.cardSubtitle}>Choose your verification channel</Text>
-
-              <View style={styles.toggleBar}>
-                <TouchableOpacity
-                  style={[styles.toggleTab, contactType === 'email' && styles.toggleTabActive]}
-                  onPress={() => { HapticsManager.light(); setContactType('email'); }}
-                >
-                  <Mail size={16} color={contactType === 'email' ? T.postmark : T.textMuted} style={{ marginRight: 6 }} />
-                  <Text style={[styles.toggleText, contactType === 'email' && styles.toggleTextActive]}>Email</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.toggleTab, contactType === 'phone' && styles.toggleTabActive]}
-                  onPress={() => { HapticsManager.light(); setContactType('phone'); }}
-                >
-                  <Phone size={16} color={contactType === 'phone' ? T.postmark : T.textMuted} style={{ marginRight: 6 }} />
-                  <Text style={[styles.toggleText, contactType === 'phone' && styles.toggleTextActive]}>Phone</Text>
-                </TouchableOpacity>
-              </View>
-
-              {contactType === 'email' ? (
-                <View style={styles.inputGroup}>
-                  <Text style={styles.label}>EMAIL ADDRESS</Text>
-                  <View style={styles.inputWrapper}>
-                    <Mail size={18} color={T.textMuted} style={styles.inputIcon} />
-                    <TextInput
-                      style={styles.input}
-                      placeholder="traveler@example.com"
-                      value={emailInput}
-                      onChangeText={setEmailInput}
-                      autoCapitalize="none"
-                      keyboardType="email-address"
-                      placeholderTextColor={T.textMuted}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.inputGroup}>
-                  <Text style={styles.label}>MOBILE NUMBER</Text>
-                  <View style={styles.phoneRow}>
-                    <TouchableOpacity
-                      style={styles.codePickerBtn}
-                      onPress={() => setShowCountryPicker(true)}
+                <View style={styles.toggleBar}>
+                  <TouchableOpacity
+                    style={[styles.toggleTab, contactType === 'email' && styles.toggleTabActive]}
+                    onPress={() => {
+                      HapticsManager.light();
+                      setContactType('email');
+                    }}
+                  >
+                    <Mail size={15} color={T.slate} strokeWidth={2.3} style={{ marginRight: 6 }} />
+                    <Text
+                      style={[
+                        styles.toggleText,
+                        contactType === 'email' && styles.toggleTextActive,
+                      ]}
                     >
-                      <Text style={styles.codeFlag}>{selectedCountry.flag}</Text>
-                      <Text style={styles.codeText}>{selectedCountry.code}</Text>
-                    </TouchableOpacity>
-                    <View style={styles.phoneInputWrapper}>
+                      Email
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.toggleTab, contactType === 'phone' && styles.toggleTabActive]}
+                    onPress={() => {
+                      HapticsManager.light();
+                      setContactType('phone');
+                    }}
+                  >
+                    <Phone size={15} color={T.slate} strokeWidth={2.3} style={{ marginRight: 6 }} />
+                    <Text
+                      style={[
+                        styles.toggleText,
+                        contactType === 'phone' && styles.toggleTextActive,
+                      ]}
+                    >
+                      Phone
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {contactType === 'email' ? (
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.label}>EMAIL ADDRESS</Text>
+                    <View style={styles.inputWrapper}>
+                      <View style={[styles.iconChip, { backgroundColor: T.violetSoft }]}>
+                        <Mail size={15} color={T.slate} strokeWidth={2.3} />
+                      </View>
                       <TextInput
                         style={styles.input}
-                        placeholder="Phone number"
-                        value={phoneInput}
-                        onChangeText={setPhoneInput}
-                        keyboardType="phone-pad"
-                        placeholderTextColor={T.textMuted}
+                        placeholder="traveler@example.com"
+                        value={emailInput}
+                        onChangeText={setEmailInput}
+                        autoCapitalize="none"
+                        keyboardType="email-address"
+                        placeholderTextColor={T.slateMuted}
                       />
                     </View>
                   </View>
+                ) : (
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.label}>MOBILE NUMBER</Text>
+                    <View style={styles.phoneRow}>
+                      <TouchableOpacity
+                        style={styles.codePickerBtn}
+                        onPress={() => setShowCountryPicker(true)}
+                      >
+                        <Text style={styles.codeFlag}>{selectedCountry.flag}</Text>
+                        <Text style={styles.codeText}>{selectedCountry.code}</Text>
+                      </TouchableOpacity>
+                      <View style={styles.phoneInputWrapper}>
+                        <TextInput
+                          style={styles.input}
+                          placeholder="Phone number"
+                          value={phoneInput}
+                          onChangeText={setPhoneInput}
+                          keyboardType="phone-pad"
+                          placeholderTextColor={T.slateMuted}
+                        />
+                      </View>
+                    </View>
+                  </View>
+                )}
+
+                <AnimatedPressable style={styles.primaryBtn} onPress={handleSendOtp}>
+                  <Text style={styles.primaryBtnText}>Send Code</Text>
+                  <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.6} />
+                </AnimatedPressable>
+              </View>
+            )}
+
+            {/* ── STEP 1.5: OTP Verify ── */}
+            {step === 1.5 && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Enter 6-Digit Code</Text>
+                <Text style={styles.cardSubtitle}>
+                  Sent to{' '}
+                  {contactType === 'email'
+                    ? emailInput
+                    : `${selectedCountry.code} ${phoneInput}`}
+                </Text>
+
+                <View style={styles.otpContainer}>
+                  {otpInput.map((digit, idx) => (
+                    <TextInput
+                      key={idx}
+                      ref={otpRefs[idx]}
+                      style={[styles.otpBox, !!digit && styles.otpBoxFilled]}
+                      value={digit}
+                      onChangeText={(val) => handleOtpChange(val, idx)}
+                      keyboardType="number-pad"
+                      maxLength={1}
+                      selectTextOnFocus
+                    />
+                  ))}
                 </View>
-              )}
 
-              <AnimatedPressable style={styles.primaryBtn} onPress={handleSendOtp}>
-                <Text style={styles.primaryBtnText}>Send Verification Code</Text>
-                <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-              </AnimatedPressable>
-
-              <View style={styles.linkContainer}>
-                <Text style={styles.linkText}>Already registered? </Text>
-                <TouchableOpacity onPress={() => router.push('/login')}>
-                  <Text style={styles.linkAction}>Sign In</Text>
-                </TouchableOpacity>
+                <AnimatedPressable style={styles.primaryBtn} onPress={handleVerifyOtp}>
+                  <Text style={styles.primaryBtnText}>Verify & Continue</Text>
+                  <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.6} />
+                </AnimatedPressable>
               </View>
-            </View>
-          )}
+            )}
 
-          {/* ── STEP 1.5: OTP Verify ──────────────────────── */}
-          {step === 1.5 && (
-            <View style={styles.card}>
-              <View style={styles.notchLeft} />
-              <View style={styles.notchRight} />
+            {/* ── STEP 2: Credentials ── */}
+            {step === 2 && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Your Profile</Text>
+                <Text style={styles.cardSubtitle}>Set up your traveler login details</Text>
 
-              <Text style={styles.boardingTag}>SECURITY CHECK</Text>
-              <Text style={styles.cardTitle}>Enter 6-Digit Code</Text>
-              <Text style={styles.cardSubtitle}>
-                Sent to {contactType === 'email' ? emailInput : `${selectedCountry.code} ${phoneInput}`}
-              </Text>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>FULL NAME</Text>
+                  <View style={styles.inputWrapper}>
+                    <View style={[styles.iconChip, { backgroundColor: T.pinkSoft }]}>
+                      <User size={15} color={T.slate} strokeWidth={2.3} />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Your name"
+                      value={nameInput}
+                      onChangeText={setNameInput}
+                      placeholderTextColor={T.slateMuted}
+                    />
+                  </View>
+                </View>
 
-              <View style={styles.otpContainer}>
-                {otpInput.map((digit, idx) => (
-                  <TextInput
-                    key={idx}
-                    ref={otpRefs[idx]}
-                    style={[styles.otpBox, !!digit && styles.otpBoxFilled]}
-                    value={digit}
-                    onChangeText={(val) => handleOtpChange(val, idx)}
-                    keyboardType="number-pad"
-                    maxLength={1}
-                    selectTextOnFocus
-                  />
-                ))}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>USERNAME</Text>
+                  <View style={styles.inputWrapper}>
+                    <View style={[styles.iconChip, { backgroundColor: T.yellowSoft }]}>
+                      <User size={15} color={T.slate} strokeWidth={2.3} />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="username"
+                      value={usernameInput}
+                      onChangeText={setUsernameInput}
+                      autoCapitalize="none"
+                      placeholderTextColor={T.slateMuted}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={styles.label}>PASSWORD</Text>
+                    {passwordInput.length > 0 && (
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontFamily: 'Outfit_700Bold',
+                          color: passwordStrength.color,
+                        }}
+                      >
+                        {passwordStrength.label}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={styles.inputWrapper}>
+                    <View style={[styles.iconChip, { backgroundColor: T.mintSoft }]}>
+                      <Lock size={15} color={T.slate} strokeWidth={2.3} />
+                    </View>
+                    <TextInput
+                      style={[styles.input, { flex: 1 }]}
+                      placeholder="Min 8 characters"
+                      value={passwordInput}
+                      onChangeText={setPasswordInput}
+                      secureTextEntry={!showPassword}
+                      placeholderTextColor={T.slateMuted}
+                    />
+                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                      {showPassword ? (
+                        <EyeOff size={18} color={T.slateMuted} />
+                      ) : (
+                        <Eye size={18} color={T.slateMuted} />
+                      )}
+                    </TouchableOpacity>
+                  </View>
+
+                  {passwordInput.length > 0 && (
+                    <View style={{ marginTop: 8 }}>
+                      <View style={styles.strengthMeterTrack}>
+                        <View
+                          style={{
+                            height: '100%',
+                            width: `${Math.min(100, Math.max(15, passwordStrength.score * 20))}%`,
+                            backgroundColor: passwordStrength.color,
+                          }}
+                        />
+                      </View>
+                    </View>
+                  )}
+                </View>
+
+                <AnimatedPressable style={styles.primaryBtn} onPress={handleStep2Next}>
+                  <Text style={styles.primaryBtnText}>Next: Trip Setup</Text>
+                  <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.6} />
+                </AnimatedPressable>
               </View>
+            )}
 
-              <AnimatedPressable style={styles.primaryBtn} onPress={handleVerifyOtp}>
-                <Text style={styles.primaryBtnText}>Verify & Continue</Text>
-                <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-              </AnimatedPressable>
+            {/* ── STEP 3: Destination & Trip Setup ── */}
+            {step === 3 && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Trip Setup</Text>
+                <Text style={styles.cardSubtitle}>Personalize your destination phrasebook</Text>
 
-              <TouchableOpacity style={styles.backStepBtn} onPress={() => setStep(1)}>
-                <Text style={styles.backStepText}>Change Contact Info</Text>
+                <Text style={styles.label}>TARGET LANGUAGE</Text>
+                <View style={styles.languageContainer}>
+                  {languages.map((lang) => {
+                    const active = selectedLang === lang.name;
+                    return (
+                      <TouchableOpacity
+                        key={lang.name}
+                        style={[styles.languageCard, active && styles.languageCardActive]}
+                        onPress={() => {
+                          HapticsManager.light();
+                          setSelectedLang(lang.name);
+                        }}
+                      >
+                        <Text style={styles.languageFlag}>{lang.flag}</Text>
+                        <Text
+                          style={[
+                            styles.languageLabel,
+                            active && styles.languageLabelActive,
+                          ]}
+                        >
+                          {lang.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>DESTINATION</Text>
+                  <View style={styles.inputWrapper}>
+                    <View style={[styles.iconChip, { backgroundColor: T.pinkSoft }]}>
+                      <MapPin size={15} color={T.slate} strokeWidth={2.3} />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Tokyo, Japan"
+                      value={destination}
+                      onChangeText={setDestination}
+                      placeholderTextColor={T.slateMuted}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>DEPARTURE DATE</Text>
+                  <View style={styles.inputWrapper}>
+                    <View style={[styles.iconChip, { backgroundColor: T.mintSoft }]}>
+                      <Calendar size={15} color={T.slate} strokeWidth={2.3} />
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="2026-08-25"
+                      value={departureDate}
+                      onChangeText={setDepartureDate}
+                      placeholderTextColor={T.slateMuted}
+                    />
+                  </View>
+                </View>
+
+                <AnimatedPressable
+                  style={[styles.primaryBtn, isSubmitting && { opacity: 0.75 }]}
+                  onPress={handleSignup}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <>
+                      <Text style={styles.primaryBtnText}>Start Using App</Text>
+                      <Plane size={16} color="#FFFFFF" strokeWidth={2.5} />
+                    </>
+                  )}
+                </AnimatedPressable>
+              </View>
+            )}
+
+            <View style={styles.linkContainer}>
+              <Text style={styles.linkText}>Already have an account? </Text>
+              <TouchableOpacity onPress={() => router.push('/login')}>
+                <Text style={styles.linkAction}>Sign In</Text>
               </TouchableOpacity>
             </View>
-          )}
+          </ScrollView>
+        </KeyboardAvoidingView>
 
-          {/* ── STEP 2: Credentials ───────────────────────── */}
-          {step === 2 && (
-            <View style={styles.card}>
-              <View style={styles.notchLeft} />
-              <View style={styles.notchRight} />
-
-              <Text style={styles.boardingTag}>STEP 2 OF 3 • PASSENGER INFO</Text>
-              <Text style={styles.cardTitle}>Create Profile</Text>
-              <Text style={styles.cardSubtitle}>Set your traveler credentials</Text>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>FULL NAME</Text>
-                <View style={styles.inputWrapper}>
-                  <User size={18} color={T.textMuted} style={styles.inputIcon} />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Sarah Jenkins"
-                    value={nameInput}
-                    onChangeText={setNameInput}
-                    placeholderTextColor={T.textMuted}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>USERNAME</Text>
-                <View style={styles.inputWrapper}>
-                  <User size={18} color={T.textMuted} style={styles.inputIcon} />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="sarahj"
-                    value={usernameInput}
-                    onChangeText={setUsernameInput}
-                    autoCapitalize="none"
-                    placeholderTextColor={T.textMuted}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>PASSWORD</Text>
-                <View style={styles.inputWrapper}>
-                  <Lock size={18} color={T.textMuted} style={styles.inputIcon} />
-                  <TextInput
-                    style={[styles.input, { flex: 1 }]}
-                    placeholder="••••••••••••"
-                    value={passwordInput}
-                    onChangeText={setPasswordInput}
-                    secureTextEntry={!showPassword}
-                    placeholderTextColor={T.textMuted}
-                  />
-                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                    {showPassword ? <EyeOff size={18} color={T.textMuted} /> : <Eye size={18} color={T.textMuted} />}
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <AnimatedPressable style={styles.primaryBtn} onPress={handleStep2Next}>
-                <Text style={styles.primaryBtnText}>Continue to Trip Setup</Text>
-                <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-              </AnimatedPressable>
+        {/* Country Code Bottom Sheet Modal */}
+        <Modal
+          visible={showCountryPicker}
+          animationType="slide"
+          transparent
+          statusBarTranslucent
+        >
+          <TouchableOpacity
+            style={styles.modalBackdrop}
+            activeOpacity={1}
+            onPress={() => setShowCountryPicker(false)}
+          />
+          <View style={styles.modalSheet}>
+            <View style={styles.dragHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Country Code</Text>
+              <TouchableOpacity
+                onPress={() => setShowCountryPicker(false)}
+                style={styles.modalCloseBtn}
+              >
+                <X size={17} color={T.slate} strokeWidth={2.4} />
+              </TouchableOpacity>
             </View>
-          )}
 
-          {/* ── STEP 3: Destination & Trip Setup ──────────── */}
-          {step === 3 && (
-            <View style={styles.card}>
-              <View style={styles.notchLeft} />
-              <View style={styles.notchRight} />
+            <View style={styles.searchWrapper}>
+              <Search size={17} color={T.slateMuted} style={{ marginRight: 8 }} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search country..."
+                value={countrySearch}
+                onChangeText={setCountrySearch}
+                placeholderTextColor={T.slateMuted}
+              />
+            </View>
 
-              <Text style={styles.boardingTag}>STEP 3 OF 3 • FLIGHT DETAILS</Text>
-              <Text style={styles.cardTitle}>Upcoming Trip</Text>
-              <Text style={styles.cardSubtitle}>Target language & travel style</Text>
-
-              <Text style={styles.label}>PRIMARY DESTINATION LANGUAGE</Text>
-              <View style={styles.languageContainer}>
-                {languages.map((lang) => (
+            <FlatList
+              data={filteredCountries}
+              keyExtractor={(item) => item.code + item.name}
+              renderItem={({ item }) => {
+                const isActive =
+                  selectedCountry.code === item.code && item.name === selectedCountry.name;
+                return (
                   <TouchableOpacity
-                    key={lang.name}
-                    style={[styles.languageCard, selectedLang === lang.name && styles.languageCardActive]}
-                    onPress={() => { HapticsManager.light(); setSelectedLang(lang.name); }}
+                    style={[styles.countryRow, isActive && styles.countryRowActive]}
+                    onPress={() => {
+                      setSelectedCountry(item);
+                      setPhoneInput('');
+                      setShowCountryPicker(false);
+                    }}
                   >
-                    <Text style={styles.languageFlag}>{lang.flag}</Text>
-                    <Text style={[styles.languageLabel, selectedLang === lang.name && styles.languageLabelActive]}>
-                      {lang.name}
-                    </Text>
+                    <Text style={styles.countryFlag}>{item.flag}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.countryName}>{item.name}</Text>
+                      <Text style={styles.countryDigits}>
+                        {item.digits.join(' or ')} digits
+                      </Text>
+                    </View>
+                    <Text style={styles.countryCode}>{item.code}</Text>
                   </TouchableOpacity>
-                ))}
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>DESTINATION CITY / COUNTRY</Text>
-                <View style={styles.inputWrapper}>
-                  <MapPin size={18} color={T.textMuted} style={styles.inputIcon} />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Tokyo, Japan"
-                    value={destination}
-                    onChangeText={setDestination}
-                    placeholderTextColor={T.textMuted}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>DEPARTURE DATE (YYYY-MM-DD)</Text>
-                <View style={styles.inputWrapper}>
-                  <Calendar size={18} color={T.textMuted} style={styles.inputIcon} />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="2026-08-25"
-                    value={departureDate}
-                    onChangeText={setDepartureDate}
-                    placeholderTextColor={T.textMuted}
-                  />
-                </View>
-              </View>
-
-              <AnimatedPressable style={styles.primaryBtn} onPress={handleSignup}>
-                <Text style={styles.primaryBtnText}>Issue Boarding Pass & Enter</Text>
-                <Plane size={16} color="#FFFFFF" strokeWidth={2.5} />
-              </AnimatedPressable>
-            </View>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      {/* Country Code Picker Modal */}
-      <Modal visible={showCountryPicker} animationType="slide" transparent statusBarTranslucent>
-        <TouchableOpacity
-          style={styles.modalBackdrop}
-          activeOpacity={1}
-          onPress={() => setShowCountryPicker(false)}
-        />
-        <View style={styles.modalSheet}>
-          <View style={styles.dragHandle} />
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Select Country Code</Text>
-            <TouchableOpacity onPress={() => setShowCountryPicker(false)} style={styles.modalCloseBtn}>
-              <X size={18} color={T.ink} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.searchWrapper}>
-            <Search size={18} color={T.textMuted} style={{ marginRight: 8 }} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search country..."
-              value={countrySearch}
-              onChangeText={setCountrySearch}
-              placeholderTextColor={T.textMuted}
+                );
+              }}
+              contentContainerStyle={{ paddingBottom: 40 }}
             />
           </View>
-
-          <FlatList
-            data={filteredCountries}
-            keyExtractor={(item) => item.code + item.name}
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                style={[styles.countryRow, selectedCountry.code === item.code && item.name === selectedCountry.name && styles.countryRowActive]}
-                onPress={() => {
-                  setSelectedCountry(item);
-                  setPhoneInput('');
-                  setShowCountryPicker(false);
-                }}
-              >
-                <Text style={styles.countryFlag}>{item.flag}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.countryName}>{item.name}</Text>
-                  <Text style={styles.countryDigits}>{item.digits.join(' or ')} digits</Text>
-                </View>
-                <Text style={styles.countryCode}>{item.code}</Text>
-              </TouchableOpacity>
-            )}
-            contentContainerStyle={{ paddingBottom: 40 }}
-          />
-        </View>
-      </Modal>
+        </Modal>
+      </GeometricCanvas>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: T.paper },
-  scrollContent: { padding: 20, paddingBottom: 40 },
-  brandContainer: { alignItems: 'center', marginBottom: 24, marginTop: 12 },
-  postmarkBadge: {
-    width: 56, height: 56, borderRadius: 28,
-    backgroundColor: T.primaryLight, borderWidth: 1.5, borderColor: T.postmark,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
+  container: { flex: 1, backgroundColor: T.cream },
+  topNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    gap: 12,
   },
-  brandTitle: { fontSize: 24, fontFamily: 'Spectral_700Bold', color: T.ink, letterSpacing: 2, marginBottom: 4 },
-  brandSubtitle: { fontSize: 10, fontFamily: 'Inter_700Bold', color: T.textMuted, letterSpacing: 1.2, textAlign: 'center' },
+  navBackBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: T.white,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressTrack: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  progressBarSegment: {
+    flex: 1,
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: T.creamBorder,
+  },
+  progressBarSegmentActive: {
+    backgroundColor: T.violet,
+  },
+  stepCounterText: {
+    fontFamily: 'Outfit_700Bold',
+    fontSize: 12.5,
+    color: T.slateMuted,
+  },
+  scrollContent: { padding: 18, paddingBottom: 40 },
   card: {
-    backgroundColor: T.surface, borderRadius: 14, padding: 24,
-    borderWidth: 1, borderColor: T.sandLine, position: 'relative', overflow: 'hidden',
-    ...TravelTheme.shadows.resting,
+    backgroundColor: T.white,
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    ...TravelTheme.shadows.popMd,
   },
-  notchLeft: {
-    position: 'absolute', left: -10, top: 60, width: 20, height: 20,
-    borderRadius: 10, backgroundColor: T.paper, borderWidth: 1, borderColor: T.sandLine, zIndex: 10,
+  cardTitle: {
+    fontSize: 22,
+    fontFamily: 'Outfit_700Bold',
+    color: T.slate,
+    marginBottom: 4,
   },
-  notchRight: {
-    position: 'absolute', right: -10, top: 60, width: 20, height: 20,
-    borderRadius: 10, backgroundColor: T.paper, borderWidth: 1, borderColor: T.sandLine, zIndex: 10,
+  cardSubtitle: {
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    color: T.slateMuted,
+    marginBottom: 18,
   },
-  boardingTag: { fontSize: 10, fontFamily: 'Inter_800ExtraBold', color: T.postmark, letterSpacing: 1.2, marginBottom: 6 },
-  cardTitle: { fontSize: 22, fontFamily: 'Spectral_700Bold', color: T.ink, marginBottom: 4 },
-  cardSubtitle: { fontSize: 13, fontFamily: 'Inter_400Regular', color: T.textSecondary, marginBottom: 20 },
   toggleBar: {
-    flexDirection: 'row', backgroundColor: T.paper, borderRadius: 10,
-    padding: 3, marginBottom: 20, borderWidth: 1, borderColor: T.sandLine,
+    flexDirection: 'row',
+    backgroundColor: T.cream,
+    borderRadius: 999,
+    padding: 4,
+    marginBottom: 18,
+    borderWidth: 1.5,
+    borderColor: T.slate,
   },
-  toggleTab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8, flexDirection: 'row', justifyContent: 'center' },
-  toggleTabActive: { backgroundColor: T.surface, ...TravelTheme.shadows.resting },
-  toggleText: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: T.textMuted },
-  toggleTextActive: { color: T.ink, fontFamily: 'Inter_700Bold' },
-  inputGroup: { marginBottom: 16 },
-  label: { fontSize: 11, fontFamily: 'Inter_700Bold', color: T.ink, letterSpacing: 0.8, marginBottom: 6 },
+  toggleTab: {
+    flex: 1,
+    paddingVertical: 9,
+    alignItems: 'center',
+    borderRadius: 999,
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  toggleTabActive: {
+    backgroundColor: T.white,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+  },
+  toggleText: {
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slateMuted,
+  },
+  toggleTextActive: {
+    color: T.slate,
+    fontFamily: 'Outfit_700Bold',
+  },
+  inputGroup: { marginBottom: 14 },
+  label: {
+    fontSize: 11,
+    fontFamily: 'Outfit_700Bold',
+    color: T.slate,
+    letterSpacing: 0.7,
+    marginBottom: 6,
+  },
   inputWrapper: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: T.paper,
-    borderWidth: 1, borderColor: T.sandLine, borderRadius: 10, paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: T.cream,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    height: 50,
   },
-  inputIcon: { marginRight: 10 },
-  input: { flex: 1, paddingVertical: 12, fontSize: 14, fontFamily: 'Inter_500Medium', color: T.ink },
+  iconChip: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  input: {
+    flex: 1,
+    height: 46,
+    fontSize: 14,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slate,
+  },
   phoneRow: { flexDirection: 'row', gap: 10 },
   codePickerBtn: {
-    flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: T.sandLine,
-    borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, backgroundColor: T.paper, gap: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    height: 50,
+    backgroundColor: T.cream,
+    gap: 6,
   },
   codeFlag: { fontSize: 18 },
-  codeText: { fontSize: 13, fontFamily: 'Inter_700Bold', color: T.ink },
+  codeText: { fontSize: 13.5, fontFamily: 'Outfit_700Bold', color: T.slate },
   phoneInputWrapper: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1,
-    borderColor: T.sandLine, borderRadius: 10, paddingHorizontal: 12, backgroundColor: T.paper,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    height: 50,
+    backgroundColor: T.cream,
   },
-  otpContainer: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 24, marginTop: 8 },
+  otpContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 22,
+    marginTop: 6,
+  },
   otpBox: {
-    width: 44, height: 52, borderRadius: 10, borderWidth: 1.5, borderColor: T.sandLine,
-    textAlign: 'center', fontSize: 20, fontFamily: 'Spectral_700Bold', color: T.ink, backgroundColor: T.paper,
+    width: 46,
+    height: 54,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    textAlign: 'center',
+    fontSize: 21,
+    fontFamily: 'Outfit_700Bold',
+    color: T.slate,
+    backgroundColor: T.cream,
   },
-  otpBoxFilled: { borderColor: T.postmark, backgroundColor: T.primaryLight },
+  otpBoxFilled: {
+    backgroundColor: T.violetSoft,
+    borderColor: T.violetDark,
+  },
+  strengthMeterTrack: {
+    height: 6,
+    backgroundColor: T.creamBorder,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
   primaryBtn: {
-    flexDirection: 'row', backgroundColor: T.postmark, paddingVertical: 14,
-    borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 8, gap: 8,
+    flexDirection: 'row',
+    backgroundColor: T.violet,
+    height: 50,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+    gap: 8,
     ...TravelTheme.shadows.button,
   },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_700Bold' },
-  backStepBtn: {
-    borderColor: T.sandLine, borderWidth: 1, paddingVertical: 12,
-    borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 12,
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontFamily: 'Outfit_700Bold',
   },
-  backStepText: { color: T.textSecondary, fontSize: 13, fontFamily: 'Inter_600SemiBold' },
-  linkContainer: { flexDirection: 'row', justifyContent: 'center', marginTop: 18 },
-  linkText: { fontSize: 13, fontFamily: 'Inter_400Regular', color: T.textSecondary },
-  linkAction: { fontSize: 13, fontFamily: 'Inter_700Bold', color: T.postmark },
-  languageContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginBottom: 16 },
+  linkContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 20,
+  },
+  linkText: {
+    fontSize: 13.5,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    color: T.slateSubtle,
+  },
+  linkAction: {
+    fontSize: 13.5,
+    fontFamily: 'Outfit_700Bold',
+    color: T.violetDark,
+  },
+  languageContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 16,
+  },
   languageCard: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: T.paper,
-    borderWidth: 1, borderColor: T.sandLine, borderRadius: 10, width: '48%',
-    paddingHorizontal: 10, paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: T.cream,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    borderRadius: 999,
+    width: '48%',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
-  languageCardActive: { borderColor: T.postmark, borderWidth: 1.5, backgroundColor: T.primaryLight },
-  languageFlag: { fontSize: 18, marginRight: 6 },
-  languageLabel: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: T.textSecondary },
-  languageLabelActive: { color: T.postmark, fontFamily: 'Inter_700Bold' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(27, 42, 47, 0.4)' },
+  languageCardActive: {
+    backgroundColor: T.violetSoft,
+  },
+  languageFlag: { fontSize: 18, marginRight: 8 },
+  languageLabel: {
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slate,
+  },
+  languageLabelActive: {
+    fontFamily: 'Outfit_700Bold',
+    color: T.violetDark,
+  },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(30, 41, 59, 0.4)' },
   modalSheet: {
-    position: 'absolute', bottom: 0, left: 0, right: 0, height: '60%',
-    backgroundColor: T.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20,
-    overflow: 'hidden', ...TravelTheme.shadows.raised,
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '62%',
+    backgroundColor: T.white,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderTopWidth: 1.5,
+    borderColor: T.slate,
+    overflow: 'hidden',
   },
-  dragHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: T.sandLine, alignSelf: 'center', marginTop: 10 },
-  modalCloseBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: T.paper, alignItems: 'center', justifyContent: 'center' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: T.sandLine },
-  modalTitle: { fontSize: 16, fontFamily: 'Spectral_700Bold', color: T.ink },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: T.slateLine,
+    alignSelf: 'center',
+    marginTop: 10,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: T.cream,
+    borderWidth: 1,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: T.slateLine,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontFamily: 'Outfit_700Bold',
+    color: T.slate,
+  },
   searchWrapper: {
-    flexDirection: 'row', alignItems: 'center', margin: 12, borderWidth: 1,
-    borderColor: T.sandLine, borderRadius: 10, paddingHorizontal: 12, backgroundColor: T.paper,
+    flexDirection: 'row',
+    alignItems: 'center',
+    margin: 14,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    backgroundColor: T.cream,
   },
-  searchInput: { flex: 1, paddingVertical: 10, fontSize: 13, fontFamily: 'Inter_500Medium', color: T.ink },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: 13.5,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slate,
+  },
   countryRow: {
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16,
-    paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: T.paper, gap: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: T.cream,
+    gap: 12,
   },
-  countryRowActive: { backgroundColor: T.primaryLight },
-  countryFlag: { fontSize: 20 },
-  countryName: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: T.ink },
-  countryDigits: { fontSize: 11, fontFamily: 'Inter_400Regular', color: T.textMuted, marginTop: 1 },
-  countryCode: { fontSize: 13, fontFamily: 'Inter_700Bold', color: T.postmark },
+  countryRowActive: { backgroundColor: T.violetSoft },
+  countryFlag: { fontSize: 21 },
+  countryName: { fontSize: 14, fontFamily: 'Outfit_600SemiBold', color: T.slate },
+  countryDigits: {
+    fontSize: 11.5,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    color: T.slateMuted,
+    marginTop: 1,
+  },
+  countryCode: { fontSize: 13, fontFamily: 'Outfit_700Bold', color: T.violetDark },
 });

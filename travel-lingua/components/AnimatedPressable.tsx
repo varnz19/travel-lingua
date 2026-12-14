@@ -12,16 +12,20 @@ interface AnimatedPressableProps {
   disabled?: boolean;
 }
 
+/**
+ * Native Mobile Tactile Pressable:
+ * Crisp vertical 2px press-down (like Duolingo mobile buttons) + snappy spring rebound.
+ */
 export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
   children,
   onPress,
   style,
-  scaleTo = 0.96,
+  scaleTo = 0.985,
   enableHaptic = true,
   disabled = false,
 }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const opacityAnim = useRef(new Animated.Value(1)).current;
+  const translateY = useRef(new Animated.Value(0)).current;
 
   const handlePressIn = () => {
     if (disabled) return;
@@ -30,14 +34,15 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
       Animated.spring(scaleAnim, {
         toValue: scaleTo,
         useNativeDriver: true,
-        speed: 40,
+        speed: 50,
         bounciness: 4,
       }),
-      Animated.timing(opacityAnim, {
-        toValue: 0.9,
-        duration: 100,
+      Animated.spring(translateY, {
+        toValue: 2,
         useNativeDriver: true,
-      })
+        speed: 50,
+        bounciness: 2,
+      }),
     ]).start();
   };
 
@@ -47,14 +52,15 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
       Animated.spring(scaleAnim, {
         toValue: 1,
         useNativeDriver: true,
-        speed: 30,
-        bounciness: 6,
+        speed: 32,
+        bounciness: 9,
       }),
-      Animated.timing(opacityAnim, {
-        toValue: 1,
-        duration: 150,
+      Animated.spring(translateY, {
+        toValue: 0,
         useNativeDriver: true,
-      })
+        speed: 32,
+        bounciness: 9,
+      }),
     ]).start();
   };
 
@@ -69,8 +75,7 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
         style={[
           style,
           {
-            transform: [{ scale: scaleAnim }],
-            opacity: opacityAnim,
+            transform: [{ translateY }, { scale: scaleAnim }],
           },
         ]}
       >

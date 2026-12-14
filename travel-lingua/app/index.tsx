@@ -1,15 +1,18 @@
 import React, { useContext } from 'react';
 import { Redirect } from 'expo-router';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { ProfileContext } from '../context/ProfileContext';
+import { TravelTheme } from '../constants/TravelTheme';
+
+const T = TravelTheme.colors;
 
 export default function Index() {
   const { isLoggedIn, loading } = useContext(ProfileContext);
 
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F8FAFC' }}>
-        <ActivityIndicator size="large" color="#2563EB" />
+      <View style={styles.loadingWrap}>
+        <ActivityIndicator size="large" color={T.violet} />
       </View>
     );
   }
@@ -20,3 +23,12 @@ export default function Index() {
 
   return <Redirect href="/login" />;
 }
+
+const styles = StyleSheet.create({
+  loadingWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: T.cream,
+  },
+});
