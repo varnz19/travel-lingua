@@ -3,14 +3,14 @@ import { Platform } from 'react-native';
 export const Colors = {
   light: {
     text: '#1E293B',
-    background: '#FFFDF5',
+    background: '#FFFFFF',
     tint: '#8B5CF6',
     icon: '#475569',
     tabIconDefault: '#64748B',
     tabIconSelected: '#8B5CF6',
   },
   dark: {
-    text: '#FFFDF5',
+    text: '#FFFFFF',
     background: '#1E293B',
     tint: '#FBBF24',
     icon: '#CBD5E1',

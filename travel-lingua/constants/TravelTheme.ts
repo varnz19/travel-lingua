@@ -23,7 +23,7 @@ const createPopShadow = (offsetX: number, offsetY: number, color: string = '#1E2
 export const TravelTheme = {
   colors: {
     // ── Core Playful Geometric Palette ─────────────────────────────
-    cream: '#FFFDF5',          // Warm Cream primary canvas
+    cream: '#FFFFFF',          // Pure White primary canvas
     white: '#FFFFFF',          // Crisp white card surface
     slate: '#1E293B',          // Slate 800: Primary text, 2px chunky borders & hard shadows
     slateMuted: '#64748B',     // Slate 500: Secondary copy & muted labels
@@ -55,8 +55,8 @@ export const TravelTheme = {
     coralSoft: '#FFE4E6',
 
     // ── Semantic & Backward-Compatible Aliases ─────────────────────
-    paper: '#FFFDF5',          // Warm Cream background
-    background: '#FFFDF5',
+    paper: '#FFFFFF',          // Pure White background
+    background: '#FFFFFF',
     ink: '#1E293B',            // Slate 800
     surface: '#FFFFFF',        // Crisp card background
     surfaceDark: '#1E293B',
@@ -86,7 +86,7 @@ export const TravelTheme = {
     textPrimary: '#1E293B',
     textSecondary: '#475569',
     textMuted: '#64748B',
-    textLight: '#FFFDF5',
+    textLight: '#FFFFFF',
 
     offlineBadge: '#065F46',
     offlineBadgeBg: '#D1FAE5',

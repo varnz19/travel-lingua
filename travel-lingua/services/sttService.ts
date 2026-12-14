@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from './apiConfig';
+import { getPreferredAudioMimeType } from '../utils/deviceMedia';
 
 export interface STTOptions {
   language?: string;
@@ -39,8 +40,9 @@ class STTService {
 
   /**
    * Starts real-time voice speech recognition.
-   * Uses browser SpeechRecognition (webkitSpeechRecognition) where available for instant streaming,
-   * or falls back to MediaRecorder -> Faster-Whisper backend.
+   * Adapts to the active device:
+   * 1. Browser SpeechRecognition (webkitSpeechRecognition) where available for instant streaming.
+   * 2. Device-negotiated MediaRecorder (audio/mp4 on iOS/Safari, audio/webm;codecs=opus on Chrome/Android/Desktop) -> Faster-Whisper backend.
    */
   public async startListening(options: STTOptions = {}): Promise<void> {
     if (this._isListening) {
@@ -89,7 +91,6 @@ class STTService {
           };
 
           recognition.onerror = (event: any) => {
-            // If SpeechRecognition had a network/no-speech issue, notify
             options.onError?.(event.error);
           };
 
@@ -108,12 +109,37 @@ class STTService {
       }
     }
 
-    // 2. MediaRecorder fallback to Faster-Whisper backend
+    // 2. Device-negotiated MediaRecorder fallback to Faster-Whisper backend
     if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          });
+        } catch (_constraintErr) {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+
         this._audioChunks = [];
-        const mediaRecorder = new (window as any).MediaRecorder(stream);
+        const preferredMime = getPreferredAudioMimeType();
+        const MR = (window as any).MediaRecorder;
+        let mediaRecorder: any;
+
+        if (
+          preferredMime &&
+          typeof MR.isTypeSupported === 'function' &&
+          MR.isTypeSupported(preferredMime)
+        ) {
+          mediaRecorder = new MR(stream, { mimeType: preferredMime });
+        } else {
+          mediaRecorder = new MR(stream);
+        }
+
         this._mediaRecorder = mediaRecorder;
 
         mediaRecorder.ondataavailable = (event: any) => {
@@ -131,7 +157,8 @@ class STTService {
           this._isListening = false;
           stream.getTracks().forEach((track: any) => track.stop());
 
-          const audioBlob = new Blob(this._audioChunks, { type: 'audio/webm' });
+          const actualMime = mediaRecorder.mimeType || preferredMime || 'audio/webm';
+          const audioBlob = new Blob(this._audioChunks, { type: actualMime });
           const base64 = await this._blobToBase64(audioBlob);
 
           try {
@@ -156,7 +183,7 @@ class STTService {
       }
     }
 
-    options.onError?.(new Error('Speech recognition is not supported in this environment.'));
+    options.onError?.(new Error('Live microphone capture is unavailable on this device. You can upload an audio clip instead.'));
   }
 
   /**
@@ -181,7 +208,7 @@ class STTService {
   }
 
   /**
-   * Sends audio bytes to Faster-Whisper backend endpoint for neural transcription.
+   * Sends base64 audio bytes to Faster-Whisper backend endpoint for neural transcription.
    */
   public async transcribeAudio(
     audioBase64: string,
@@ -199,6 +226,31 @@ class STTService {
 
     if (!res.ok) {
       throw new Error(`ASR API error: ${res.statusText}`);
+    }
+
+    return await res.json();
+  }
+
+  /**
+   * Uploads a device audio file (M4A, MP4, WAV, MP3, WebM, OGG) directly to the Faster-Whisper multipart endpoint.
+   */
+  public async transcribeAudioFile(
+    file: File | Blob,
+    language: string = 'auto',
+    fileName: string = 'voice_clip.m4a'
+  ): Promise<{ text: string; language: string; vad_active: boolean }> {
+    const baseUrl = getApiBaseUrl();
+    const formData = new FormData();
+    formData.append('file', file, (file as File).name || fileName);
+    formData.append('language', language);
+
+    const res = await fetch(`${baseUrl}/api/v1/asr/transcribe-file`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!res.ok) {
+      throw new Error(`ASR file upload error: ${res.statusText}`);
     }
 
     return await res.json();

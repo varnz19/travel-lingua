@@ -84,14 +84,8 @@ export function GeoDecorator({ variant = 'hero' }: { variant?: 'hero' | 'auth' |
 const styles = StyleSheet.create({
   canvas: {
     flex: 1,
-    backgroundColor: T.cream,
+    backgroundColor: T.white,
     position: 'relative',
-    ...(Platform.OS === 'web'
-      ? ({
-          backgroundImage: 'radial-gradient(#CBD5E1 1.35px, transparent 1.35px)',
-          backgroundSize: '22px 22px',
-        } as any)
-      : {}),
   },
   topRightCircle: {
     position: 'absolute',
