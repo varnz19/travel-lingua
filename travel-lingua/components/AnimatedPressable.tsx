@@ -12,20 +12,16 @@ interface AnimatedPressableProps {
   disabled?: boolean;
 }
 
-/**
- * Native Mobile Tactile Pressable:
- * Crisp vertical 2px press-down (like Duolingo mobile buttons) + snappy spring rebound.
- */
 export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
   children,
   onPress,
   style,
-  scaleTo = 0.985,
+  scaleTo = 0.98,
   enableHaptic = true,
   disabled = false,
 }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const translateY = useRef(new Animated.Value(0)).current;
+  const translateAnim = useRef(new Animated.Value(0)).current;
 
   const handlePressIn = () => {
     if (disabled) return;
@@ -34,14 +30,14 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
       Animated.spring(scaleAnim, {
         toValue: scaleTo,
         useNativeDriver: true,
-        speed: 50,
-        bounciness: 4,
+        speed: 45,
+        bounciness: 6,
       }),
-      Animated.spring(translateY, {
+      Animated.spring(translateAnim, {
         toValue: 2,
         useNativeDriver: true,
         speed: 50,
-        bounciness: 2,
+        bounciness: 4,
       }),
     ]).start();
   };
@@ -52,14 +48,14 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
       Animated.spring(scaleAnim, {
         toValue: 1,
         useNativeDriver: true,
-        speed: 32,
-        bounciness: 9,
+        speed: 28,
+        bounciness: 11,
       }),
-      Animated.spring(translateY, {
+      Animated.spring(translateAnim, {
         toValue: 0,
         useNativeDriver: true,
-        speed: 32,
-        bounciness: 9,
+        speed: 28,
+        bounciness: 11,
       }),
     ]).start();
   };
@@ -75,7 +71,11 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
         style={[
           style,
           {
-            transform: [{ translateY }, { scale: scaleAnim }],
+            transform: [
+              { translateX: translateAnim },
+              { translateY: translateAnim },
+              { scale: scaleAnim },
+            ],
           },
         ]}
       >

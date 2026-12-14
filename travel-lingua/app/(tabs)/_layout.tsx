@@ -11,79 +11,82 @@ const PRIMARY_TABS = [
   {
     name: 'index',
     label: 'Home',
-    pillBg: T.violetSoft,
-    activeColor: T.violetDark,
+    accentBg: T.yellow,
     icon: (props: any) => <Home {...props} />,
   },
   {
     name: 'survival',
     label: 'Learn',
-    pillBg: T.mintSoft,
-    activeColor: T.mintDark,
+    accentBg: T.mint,
     icon: (props: any) => <BookOpen {...props} />,
   },
   {
     name: 'practice',
     label: 'Translate',
-    pillBg: T.yellowSoft,
-    activeColor: T.slate,
+    accentBg: T.violet,
+    activeLightIcon: true,
     icon: (props: any) => <Languages {...props} />,
   },
   {
     name: 'profile',
     label: 'Profile',
-    pillBg: T.pinkSoft,
-    activeColor: T.pinkDark,
+    accentBg: T.pink,
     icon: (props: any) => <User {...props} />,
   },
 ];
 
-function MobileGeometricTabBar({ state, navigation }: any) {
+function PlayfulGeometricTabBar({ state, navigation }: any) {
   const currentRouteName = state.routes[state.index]?.name;
 
   return (
-    <View style={styles.bar}>
-      {PRIMARY_TABS.map((tab) => {
-        const isFocused = currentRouteName === tab.name;
-        const iconColor = isFocused ? T.slate : T.slateMuted;
+    <View style={styles.wrapper}>
+      <View style={styles.bar}>
+        {PRIMARY_TABS.map((tab) => {
+          const isFocused = currentRouteName === tab.name;
+          const iconColor = isFocused
+            ? tab.activeLightIcon
+              ? '#FFFFFF'
+              : T.slate
+            : T.slateMuted;
 
-        const onPress = () => {
-          HapticsManager.light();
-          if (!isFocused) {
-            navigation.navigate(tab.name);
-          }
-        };
+          const onPress = () => {
+            HapticsManager.light();
+            if (!isFocused) {
+              navigation.navigate(tab.name);
+            }
+          };
 
-        return (
-          <TouchableOpacity
-            key={tab.name}
-            onPress={onPress}
-            style={styles.tab}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityState={isFocused ? { selected: true } : {}}
-          >
-            <View
-              style={[
-                styles.iconPill,
-                isFocused && [
-                  styles.iconPillActive,
-                  { backgroundColor: tab.pillBg },
-                ],
-              ]}
+          return (
+            <TouchableOpacity
+              key={tab.name}
+              onPress={onPress}
+              style={styles.tab}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityState={isFocused ? { selected: true } : {}}
             >
-              {tab.icon({
-                size: 20,
-                color: iconColor,
-                strokeWidth: isFocused ? 2.5 : 2,
-              })}
-            </View>
-            <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
+              <View
+                style={[
+                  styles.iconPill,
+                  isFocused && [
+                    styles.iconPillActive,
+                    { backgroundColor: tab.accentBg },
+                  ],
+                ]}
+              >
+                {tab.icon({
+                  size: 19,
+                  color: iconColor,
+                  strokeWidth: isFocused ? 2.6 : 2.1,
+                })}
+              </View>
+              <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -91,7 +94,7 @@ function MobileGeometricTabBar({ state, navigation }: any) {
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <MobileGeometricTabBar {...props} />}
+      tabBar={(props) => <PlayfulGeometricTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
@@ -104,16 +107,23 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
+  wrapper: {
+    position: 'absolute',
+    bottom: Platform.OS === 'ios' ? 20 : 14,
+    left: 16,
+    right: 16,
+  },
   bar: {
     flexDirection: 'row',
     backgroundColor: T.white,
-    paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 22 : 10,
+    borderRadius: 999,
+    paddingVertical: 8,
     paddingHorizontal: 10,
     justifyContent: 'space-around',
     alignItems: 'center',
-    borderTopWidth: 1.5,
-    borderTopColor: T.slate,
+    borderColor: T.slate,
+    borderWidth: 2,
+    ...TravelTheme.shadows.popLg,
   },
   tab: {
     flex: 1,
@@ -122,16 +132,17 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   iconPill: {
-    width: 48,
-    height: 32,
+    width: 44,
+    height: 34,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: 'transparent',
   },
   iconPillActive: {
     borderColor: T.slate,
+    ...TravelTheme.shadows.popSm,
   },
   tabLabel: {
     fontSize: 10.5,
@@ -140,6 +151,6 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     color: T.slate,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
   },
 });

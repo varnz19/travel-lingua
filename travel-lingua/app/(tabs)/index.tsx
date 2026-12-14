@@ -82,9 +82,9 @@ export default function HomeScreen() {
 
   const getGreeting = () => {
     const h = new Date().getHours();
-    if (h < 12) return 'Good Morning';
-    if (h < 17) return 'Good Afternoon';
-    return 'Good Evening';
+    if (h < 12) return 'Good Morning ☀️';
+    if (h < 17) return 'Good Afternoon ✨';
+    return 'Good Evening 🌙';
   };
 
   const handleToggleDailyAudio = async () => {
@@ -111,31 +111,36 @@ export default function HomeScreen() {
   const situations = [
     {
       category: 'restaurants',
-      tag: 'DINING',
+      tag: 'FOOD & DINING',
       title: 'Menus, water & ordering',
       image: DINING_CARD_IMG,
+      bg: T.yellowSoft,
       tagBg: T.yellow,
     },
     {
       category: 'airport',
-      tag: 'TRANSIT',
+      tag: 'AIRPORT & TRANSIT',
       title: 'Gates, subway & taxis',
       image: TRANSIT_CARD_IMG,
+      bg: T.mintSoft,
       tagBg: T.mint,
     },
     {
       category: 'shops',
-      tag: 'SHOPPING',
+      tag: 'SHOPS & PAYING',
       title: 'Prices & tax-free cards',
       image: SHOPPING_CARD_IMG,
+      bg: T.pinkSoft,
       tagBg: T.pink,
     },
     {
       category: 'hotel',
-      tag: 'HOTEL',
+      tag: 'HOTEL & STAY',
       title: 'Check-in & luggage hold',
       image: HOTEL_CARD_IMG,
-      tagBg: T.violetSoft,
+      bg: T.violetSoft,
+      tagBg: T.violet,
+      lightTagText: true,
     },
   ];
 
@@ -154,7 +159,6 @@ export default function HomeScreen() {
             />
           }
         >
-          {/* ── Mobile App Top Header ──────────────────────── */}
           <View style={styles.header}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.greetingSub}>{getGreeting()}</Text>
@@ -164,7 +168,7 @@ export default function HomeScreen() {
             </View>
             <View style={styles.destinationBadge}>
               <View style={styles.pinDot}>
-                <MapPin size={12} color={T.slate} strokeWidth={2.5} />
+                <MapPin size={13} color={T.slate} strokeWidth={2.5} />
               </View>
               <Text style={styles.destinationBadgeText}>
                 {trip?.destination || 'Tokyo, Japan'}
@@ -172,55 +176,61 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* ── Clean White Geometric Flight Countdown Card ── */}
           <View style={styles.heroCard}>
             <GeoDecorator variant="hero" />
 
-            <View style={styles.heroTopRow}>
-              <StickerBadge
-                label="UPCOMING TRIP"
-                bg={T.violetSoft}
-                icon={<Plane size={11} color={T.slate} strokeWidth={2.5} />}
-              />
-              <View style={styles.datePill}>
-                <Calendar size={12} color={T.slateSubtle} strokeWidth={2.3} />
-                <Text style={styles.departureDateText}>
-                  {trip?.departureDate || '2026-08-25'}
-                </Text>
+            <View style={styles.heroContent}>
+              <View style={styles.heroTopRow}>
+                <StickerBadge
+                  label="FLIGHT COUNTDOWN"
+                  bg={T.yellow}
+                  tilt={-1.5}
+                  icon={<Plane size={11} color={T.slate} strokeWidth={2.6} />}
+                />
+                <View style={styles.datePill}>
+                  <Calendar size={12} color={T.slate} strokeWidth={2.4} />
+                  <Text style={styles.departureDateText}>
+                    {trip?.departureDate || '2026-08-25'}
+                  </Text>
+                </View>
               </View>
-            </View>
 
-            <View style={styles.countdownRow}>
-              <View style={styles.countdownTile}>
-                <Text style={styles.countdownNumber}>{daysRemaining}</Text>
+              <View style={styles.countdownRow}>
+                <View style={styles.countdownStickerBox}>
+                  <Text style={styles.countdownNumber}>{daysRemaining}</Text>
+                </View>
+                <View style={styles.countdownLabelBox}>
+                  <Text style={styles.countdownDaysText}>DAYS TO TAKEOFF</Text>
+                  <Text style={styles.countdownTargetText}>
+                    Next stop: {trip?.destination || 'Tokyo, Japan'}
+                  </Text>
+                </View>
               </View>
-              <View style={styles.countdownLabelBox}>
-                <Text style={styles.countdownDaysText}>DAYS UNTIL DEPARTURE</Text>
-                <Text style={styles.countdownTargetText}>
-                  {trip?.destination || 'Tokyo, Japan'}
-                </Text>
-              </View>
-            </View>
 
-            <AnimatedPressable
-              style={styles.heroCtaBtn}
-              onPress={() => {
-                HapticsManager.medium();
-                router.push('/(tabs)/survival' as any);
-              }}
-            >
-              <Text style={styles.heroCtaText}>Browse Essential Phrases</Text>
-              <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.6} />
-            </AnimatedPressable>
+              <AnimatedPressable
+                style={styles.heroCtaBtn}
+                onPress={() => {
+                  HapticsManager.medium();
+                  router.push('/(tabs)/survival' as any);
+                }}
+              >
+                <Text style={styles.heroCtaText}>Browse Essential Phrases</Text>
+                <View style={styles.heroCtaArrow}>
+                  <ArrowRight size={14} color={T.slate} strokeWidth={2.8} />
+                </View>
+              </AnimatedPressable>
+            </View>
           </View>
 
-          {/* ── Daily Travel Phrase Card (White Surface) ───── */}
           <View style={styles.dailyPhraseCard}>
+            <View style={styles.dailyTopStrip} />
+
             <View style={styles.dailyHeaderRow}>
               <StickerBadge
-                label="DAILY PHRASE"
-                bg={T.pinkSoft}
-                icon={<Sparkles size={11} color={T.slate} strokeWidth={2.4} />}
+                label="PHRASE OF THE DAY"
+                bg={T.pink}
+                tilt={-1.5}
+                icon={<Sparkles size={11} color={T.slate} strokeWidth={2.5} />}
               />
               <TouchableOpacity
                 style={[
@@ -230,9 +240,9 @@ export default function HomeScreen() {
                 onPress={handleToggleDailyAudio}
               >
                 {isPlayingDailyAudio ? (
-                  <VolumeX size={13} color="#FFFFFF" strokeWidth={2.4} />
+                  <VolumeX size={14} color="#FFFFFF" strokeWidth={2.5} />
                 ) : (
-                  <Volume2 size={13} color={T.slate} strokeWidth={2.4} />
+                  <Volume2 size={14} color={T.slate} strokeWidth={2.5} />
                 )}
                 <Text
                   style={[
@@ -253,66 +263,80 @@ export default function HomeScreen() {
                 isPlayingDailyAudio && styles.dailyEnglishBoxActive,
               ]}
             >
-              <Text style={styles.dailyEnglishLabel}>MEANING</Text>
+              <Text style={styles.dailyEnglishLabel}>ENGLISH MEANING</Text>
               <Text style={styles.dailyEnglishText}>{dailyPhrase.english}</Text>
             </View>
 
-            <Text style={styles.dailyPhonetic}>🗣️ {dailyPhrase.pronunciation}</Text>
+            <View style={styles.phoneticPill}>
+              <Text style={styles.dailyPhonetic}>🗣️ {dailyPhrase.pronunciation}</Text>
+            </View>
           </View>
 
-          {/* ── Quick Tools Strip (Pure White Cards) ───────── */}
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>Travel Utilities</Text>
+            <View style={[styles.miniGeoDot, { backgroundColor: T.violet }]} />
+          </View>
+          <Text style={styles.sectionSubtitle}>
+            Quick-access voice translator, camera OCR & dialogues
+          </Text>
+
           <View style={styles.toolGrid}>
             <AnimatedPressable
-              style={styles.toolCard}
+              style={[styles.toolCard, { backgroundColor: T.violetSoft }]}
               onPress={() => {
                 HapticsManager.light();
                 router.push('/(tabs)/practice' as any);
               }}
             >
               <View style={[styles.toolIconBox, { backgroundColor: T.violet }]}>
-                <Languages size={18} color="#FFFFFF" strokeWidth={2.4} />
+                <Languages size={19} color="#FFFFFF" strokeWidth={2.4} />
               </View>
               <Text style={styles.toolTitle}>Translate</Text>
-              <Text style={styles.toolSub}>Voice & text</Text>
+              <Text style={styles.toolSub}>Instant speech & text</Text>
             </AnimatedPressable>
 
             <AnimatedPressable
-              style={styles.toolCard}
+              style={[styles.toolCard, { backgroundColor: T.yellowSoft }]}
               onPress={() => {
                 HapticsManager.light();
                 router.push('/(tabs)/practice' as any);
               }}
             >
               <View style={[styles.toolIconBox, { backgroundColor: T.yellow }]}>
-                <Camera size={18} color={T.slate} strokeWidth={2.4} />
+                <Camera size={19} color={T.slate} strokeWidth={2.4} />
               </View>
-              <Text style={styles.toolTitle}>Scan Sign</Text>
-              <Text style={styles.toolSub}>Camera OCR</Text>
+              <Text style={styles.toolTitle}>Sign Scan</Text>
+              <Text style={styles.toolSub}>Camera menu OCR</Text>
             </AnimatedPressable>
 
             <AnimatedPressable
-              style={styles.toolCard}
+              style={[styles.toolCard, { backgroundColor: T.mintSoft }]}
               onPress={() => {
                 HapticsManager.light();
                 router.push('/(tabs)/simulate' as any);
               }}
             >
               <View style={[styles.toolIconBox, { backgroundColor: T.mint }]}>
-                <MessageSquare size={18} color={T.slate} strokeWidth={2.4} />
+                <MessageSquare size={19} color={T.slate} strokeWidth={2.4} />
               </View>
               <Text style={styles.toolTitle}>Roleplay</Text>
-              <Text style={styles.toolSub}>AI dialogues</Text>
+              <Text style={styles.toolSub}>Live travel chats</Text>
             </AnimatedPressable>
           </View>
 
-          {/* ── Travel Situations 2x2 Grid (White Cards) ───── */}
-          <Text style={styles.sectionTitle}>Travel Situations</Text>
+          <View style={[styles.sectionTitleRow, { marginTop: 6 }]}>
+            <Text style={styles.sectionTitle}>Key Travel Situations</Text>
+            <View style={[styles.miniGeoDiamond, { backgroundColor: T.pink }]} />
+          </View>
+          <Text style={styles.sectionSubtitle}>
+            Situations and survival packs tailored for your trip
+          </Text>
+
           <View style={styles.scenesGrid}>
             {situations.map((s) => (
               <AnimatedPressable
                 key={s.category}
-                style={styles.sceneCard}
+                style={[styles.sceneCard, { backgroundColor: s.bg }]}
                 onPress={() => {
                   HapticsManager.light();
                   router.push({
@@ -323,13 +347,22 @@ export default function HomeScreen() {
               >
                 <View style={styles.sceneThumbWrap}>
                   <Image source={{ uri: s.image }} style={styles.sceneImage} />
-                  <View style={[styles.sceneTag, { backgroundColor: s.tagBg }]}>
-                    <Text style={styles.sceneCategory}>{s.tag}</Text>
+                  <View style={[styles.sceneSticker, { backgroundColor: s.tagBg }]}>
+                    <Text
+                      style={[
+                        styles.sceneCategory,
+                        s.lightTagText && { color: '#FFFFFF' },
+                      ]}
+                    >
+                      {s.tag}
+                    </Text>
                   </View>
                 </View>
-                <Text style={styles.sceneTitle} numberOfLines={2}>
-                  {s.title}
-                </Text>
+                <View style={styles.sceneFooter}>
+                  <Text style={styles.sceneTitle} numberOfLines={2}>
+                    {s.title}
+                  </Text>
+                </View>
               </AnimatedPressable>
             ))}
           </View>
@@ -346,67 +379,69 @@ const styles = StyleSheet.create({
   },
   container: {
     paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'ios' ? 10 : 18,
-    paddingBottom: 32,
+    paddingTop: Platform.OS === 'ios' ? 14 : 22,
+    paddingBottom: 118,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 18,
   },
   greetingSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: T.slateMuted,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     textTransform: 'uppercase',
-    letterSpacing: 0.7,
+    letterSpacing: 0.9,
   },
   greetingName: {
-    fontSize: 23,
+    fontSize: 26,
     color: T.slate,
     fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
+    marginTop: 1,
   },
   destinationBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     gap: 6,
+    ...TravelTheme.shadows.popSm,
   },
   pinDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: T.mint,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
   destinationBadgeText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'Outfit_700Bold',
     color: T.slate,
   },
-
-  // Clean White Hero Card
   heroCard: {
-    backgroundColor: T.white,
-    borderRadius: 24,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: T.violet,
+    borderRadius: 26,
+    marginBottom: 20,
     position: 'relative',
     overflow: 'hidden',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
+    ...TravelTheme.shadows.popLg,
+  },
+  heroContent: {
+    padding: 18,
     gap: 14,
-    ...TravelTheme.shadows.popMd,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -416,247 +451,301 @@ const styles = StyleSheet.create({
   datePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: T.cream,
+    backgroundColor: T.white,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: T.slateLine,
+    borderWidth: 2,
+    borderColor: T.slate,
     gap: 5,
+    ...TravelTheme.shadows.popSm,
   },
   departureDateText: {
     fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateSubtle,
+    fontFamily: 'Outfit_700Bold',
+    color: T.slate,
   },
   countdownRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
-  countdownTile: {
+  countdownStickerBox: {
     backgroundColor: T.yellow,
-    borderRadius: 18,
-    borderWidth: 1.5,
+    borderRadius: 20,
+    borderWidth: 2,
     borderColor: T.slate,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    minWidth: 64,
-    alignItems: 'center',
+    transform: [{ rotate: '-2deg' }],
+    ...TravelTheme.shadows.popMd,
   },
   countdownNumber: {
-    fontSize: 32,
+    fontSize: 40,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    lineHeight: 36,
+    lineHeight: 44,
   },
   countdownLabelBox: {
     flex: 1,
   },
   countdownDaysText: {
-    fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
-    color: T.slateMuted,
-    letterSpacing: 0.7,
+    fontSize: 12,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: '#FFFFFF',
+    letterSpacing: 1,
   },
   countdownTargetText: {
-    fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
-    color: T.slate,
-    marginTop: 1,
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.violetSoft,
+    marginTop: 2,
   },
   heroCtaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.violet,
-    height: 46,
+    backgroundColor: T.white,
+    paddingVertical: 11,
+    paddingHorizontal: 18,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     gap: 8,
     ...TravelTheme.shadows.button,
   },
   heroCtaText: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
-    color: '#FFFFFF',
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
   },
-
-  // Daily Phrase Card
-  dailyPhraseCard: {
-    backgroundColor: T.white,
-    borderRadius: 22,
-    padding: 16,
+  heroCtaArrow: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: T.mint,
     borderWidth: 1.5,
     borderColor: T.slate,
-    marginBottom: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dailyPhraseCard: {
+    backgroundColor: T.white,
+    borderRadius: 24,
+    padding: 18,
+    paddingTop: 22,
+    borderWidth: 2,
+    borderColor: T.slate,
+    marginBottom: 22,
+    position: 'relative',
+    overflow: 'hidden',
     ...TravelTheme.shadows.popMd,
+  },
+  dailyTopStrip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 7,
+    backgroundColor: T.pink,
+    borderBottomWidth: 2,
+    borderBottomColor: T.slate,
   },
   dailyHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   audioPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: T.mintSoft,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    backgroundColor: T.mint,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     gap: 5,
+    ...TravelTheme.shadows.popSm,
   },
   audioPillBtnActive: {
     backgroundColor: T.violet,
   },
   audioPillText: {
-    fontSize: 11.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 12,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   audioPillTextActive: {
     color: '#FFFFFF',
   },
   dailyJapaneseText: {
-    fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 18,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    marginBottom: 8,
-    lineHeight: 23,
+    marginBottom: 10,
+    lineHeight: 24,
   },
   dailyEnglishBox: {
-    backgroundColor: T.cream,
-    borderRadius: 14,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: T.slateLine,
-    marginBottom: 8,
+    backgroundColor: T.yellowSoft,
+    borderRadius: 16,
+    padding: 11,
+    borderWidth: 2,
+    borderColor: T.slate,
+    marginBottom: 10,
   },
   dailyEnglishBoxActive: {
     backgroundColor: T.violetSoft,
-    borderColor: T.violet,
   },
   dailyEnglishLabel: {
-    fontSize: 9,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 9.5,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slateMuted,
-    letterSpacing: 0.7,
+    letterSpacing: 0.8,
     marginBottom: 2,
   },
   dailyEnglishText: {
     fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slate,
+  },
+  phoneticPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: T.slateSoft,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1.5,
+    borderColor: T.slate,
   },
   dailyPhonetic: {
     fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
-  },
-
-  sectionTitle: {
-    fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slate,
-    marginBottom: 10,
   },
-
-  // Quick Actions Row
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 2,
+  },
+  miniGeoDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+  },
+  miniGeoDiamond: {
+    width: 10,
+    height: 10,
+    borderRadius: 2,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    transform: [{ rotate: '45deg' }],
+  },
+  sectionTitle: {
+    fontSize: 19,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+  },
+  sectionSubtitle: {
+    fontSize: 12.5,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    color: T.slateSubtle,
+    marginBottom: 14,
+  },
   toolGrid: {
     flexDirection: 'row',
     gap: 10,
-    marginBottom: 20,
+    marginBottom: 22,
   },
   toolCard: {
     flex: 1,
-    backgroundColor: T.white,
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    borderWidth: 1.5,
+    borderRadius: 22,
+    padding: 12,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popMd,
   },
   toolIconBox: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
+    ...TravelTheme.shadows.popSm,
   },
   toolTitle: {
-    fontSize: 12.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 13,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
     textAlign: 'center',
   },
   toolSub: {
     fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slateSubtle,
     textAlign: 'center',
-    marginTop: 1,
+    marginTop: 2,
   },
-
-  // Travel Situations Grid
   scenesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
   sceneCard: {
-    width: '48.3%',
-    backgroundColor: T.white,
-    borderRadius: 20,
-    borderWidth: 1.5,
+    width: '48%',
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 2,
     borderColor: T.slate,
     padding: 8,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popMd,
   },
   sceneThumbWrap: {
-    height: 84,
-    borderRadius: 13,
+    height: 88,
+    borderRadius: 14,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: T.slateLine,
+    borderWidth: 1.5,
+    borderColor: T.slate,
     position: 'relative',
-    marginBottom: 8,
   },
   sceneImage: {
     width: '100%',
     height: '100%',
   },
-  sceneTag: {
+  sceneSticker: {
     position: 'absolute',
     top: 6,
     left: 6,
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: T.slate,
   },
   sceneCategory: {
     fontSize: 8.5,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
+  },
+  sceneFooter: {
+    paddingTop: 8,
+    paddingHorizontal: 4,
+    paddingBottom: 2,
   },
   sceneTitle: {
     fontSize: 12.5,
-    fontFamily: 'Outfit_600SemiBold',
+    fontFamily: 'Outfit_700Bold',
     color: T.slate,
-    paddingHorizontal: 4,
-    paddingBottom: 2,
     lineHeight: 16,
   },
 });

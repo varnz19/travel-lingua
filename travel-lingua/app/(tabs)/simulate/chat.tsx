@@ -16,7 +16,7 @@ import { simulationService, DialogueNode } from '../../../services/simulationSer
 import { ProfileContext } from '../../../context/ProfileContext';
 import { TravelTheme } from '../../../constants/TravelTheme';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
-import { GeometricCanvas } from '../../../components/GeometricShapes';
+import { GeometricCanvas, StickerBadge } from '../../../components/GeometricShapes';
 import { getApiBaseUrl } from '../../../services/apiConfig';
 
 const T = TravelTheme.colors;
@@ -133,7 +133,6 @@ export default function SimulationChat() {
     <SafeAreaView style={styles.safeContainer}>
       <GeometricCanvas>
         <View style={styles.container}>
-          {/* Mobile Chat Top Bar */}
           <View style={styles.header}>
             <TouchableOpacity
               onPress={() => {
@@ -142,13 +141,13 @@ export default function SimulationChat() {
               }}
               style={styles.backBtn}
             >
-              <ArrowLeft size={18} color={T.slate} strokeWidth={2.5} />
+              <ArrowLeft size={18} color={T.slate} strokeWidth={2.6} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
               <Text style={styles.headerTitle} numberOfLines={1}>
                 {scenarioName}
               </Text>
-              <Text style={styles.headerSub}>Dialogue Practice</Text>
+              <Text style={styles.headerSub}>Interactive Roleplay</Text>
             </View>
             <TouchableOpacity
               onPress={() => {
@@ -159,15 +158,14 @@ export default function SimulationChat() {
               }}
               style={styles.ttsHeaderBtn}
             >
-              <Volume2 size={17} color={T.slate} strokeWidth={2.4} />
+              <Volume2 size={18} color={T.slate} strokeWidth={2.5} />
             </TouchableOpacity>
           </View>
 
-          {/* Chat messages */}
           <ScrollView
             ref={scrollRef}
             style={styles.chatArea}
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{ paddingBottom: 28 }}
           >
             {chat.map((msg, idx) => {
               const isBot = msg.sender === 'bot';
@@ -191,26 +189,27 @@ export default function SimulationChat() {
             {simulationEnded && (
               <View style={styles.endedCard}>
                 <View style={styles.endedIconTile}>
-                  <Sparkles size={24} color={T.slate} strokeWidth={2.4} />
+                  <Sparkles size={26} color={T.slate} strokeWidth={2.5} />
                 </View>
                 <Text style={styles.endedTitle}>Dialogue Complete!</Text>
                 <Text style={styles.endedSubtitle}>
-                  You earned +{accumulatedXp} XP practicing this scenario.
+                  You earned +{accumulatedXp} XP. Great job practicing this travel scenario!
                 </Text>
                 <AnimatedPressable style={styles.closeBtn} onPress={() => router.back()}>
-                  <Text style={styles.closeBtnText}>Back to Scenarios</Text>
+                  <Text style={styles.closeBtnText}>Back to Situations</Text>
                 </AnimatedPressable>
               </View>
             )}
           </ScrollView>
 
-          {/* Suggested Responses */}
           {!simulationEnded &&
             currentNode &&
             currentNode.options &&
             currentNode.options.length > 0 && (
               <View style={styles.choicesPanel}>
-                <Text style={styles.choicesLabel}>SUGGESTED REPLIES</Text>
+                <View style={{ marginBottom: 8 }}>
+                  <StickerBadge label="SUGGESTED RESPONSES" bg={T.yellow} tilt={-1} />
+                </View>
                 {currentNode.options.map((opt, i) => (
                   <AnimatedPressable
                     key={i}
@@ -228,19 +227,18 @@ export default function SimulationChat() {
               </View>
             )}
 
-          {/* Message Input Bar */}
           {!simulationEnded && (
             <View style={styles.footer}>
               <TextInput
                 style={styles.input}
-                placeholder="Message..."
+                placeholder="Type reply in Japanese or English..."
                 placeholderTextColor={T.slateMuted}
                 value={input}
                 onChangeText={setInput}
                 onSubmitEditing={handleSendCustom}
               />
               <AnimatedPressable style={styles.sendBtn} onPress={handleSendCustom}>
-                <Send size={15} color="#FFFFFF" strokeWidth={2.5} />
+                <Send size={16} color="#FFFFFF" strokeWidth={2.5} />
               </AnimatedPressable>
             </View>
           )}
@@ -251,58 +249,60 @@ export default function SimulationChat() {
 }
 
 const styles = StyleSheet.create({
-  safeContainer: { flex: 1, backgroundColor: T.white },
-  container: { flex: 1, backgroundColor: T.cream },
+  safeContainer: { flex: 1, backgroundColor: T.cream },
+  container: { flex: 1, paddingBottom: 82 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'ios' ? 6 : 12,
-    paddingBottom: 10,
-    borderBottomWidth: 1.5,
+    paddingTop: Platform.OS === 'ios' ? 8 : 14,
+    paddingBottom: 12,
+    borderBottomWidth: 2,
     borderBottomColor: T.slate,
     backgroundColor: T.white,
     gap: 12,
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: T.cream,
-    borderWidth: 1.5,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: T.yellow,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
+    ...TravelTheme.shadows.popSm,
   },
   headerTitle: {
-    fontSize: 16.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 17,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   headerSub: {
     fontSize: 11,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateMuted,
   },
   ttsHeaderBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: T.yellowSoft,
-    borderWidth: 1.5,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: T.mint,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
+    ...TravelTheme.shadows.popSm,
   },
   chatArea: { flex: 1, padding: 16 },
   bubble: {
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    marginBottom: 10,
+    padding: 14,
+    borderRadius: 22,
+    marginBottom: 12,
     maxWidth: '82%',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
+    ...TravelTheme.shadows.popSm,
   },
   bubbleBot: {
     backgroundColor: T.white,
@@ -316,58 +316,51 @@ const styles = StyleSheet.create({
   },
   bubbleText: { fontSize: 14, lineHeight: 20 },
   bubbleTextBot: { color: T.slate, fontFamily: 'PlusJakartaSans_600SemiBold' },
-  bubbleTextUser: { color: '#FFFFFF', fontFamily: 'PlusJakartaSans_600SemiBold' },
+  bubbleTextUser: { color: '#FFFFFF', fontFamily: 'PlusJakartaSans_700Bold' },
   choicesPanel: {
     padding: 14,
     backgroundColor: T.white,
-    borderTopWidth: 1.5,
+    borderTopWidth: 2,
     borderTopColor: T.slate,
-  },
-  choicesLabel: {
-    fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
-    color: T.slateMuted,
-    letterSpacing: 0.8,
-    marginBottom: 8,
   },
   choiceBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: T.cream,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    marginBottom: 7,
+    padding: 12,
+    borderRadius: 18,
+    marginBottom: 8,
+    ...TravelTheme.shadows.popSm,
   },
   choiceText: {
     fontSize: 13,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slate,
     flex: 1,
     marginRight: 8,
   },
   xpPill: {
-    backgroundColor: T.mintSoft,
+    backgroundColor: T.mint,
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: T.slate,
   },
   choiceXp: {
-    fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 10.5,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   footer: {
     flexDirection: 'row',
     padding: 10,
     backgroundColor: T.white,
-    borderTopWidth: 1,
-    borderTopColor: T.slateLine,
+    borderTopWidth: 2,
+    borderTopColor: T.slate,
     alignItems: 'center',
     gap: 8,
   },
@@ -376,70 +369,73 @@ const styles = StyleSheet.create({
     backgroundColor: T.cream,
     borderRadius: 999,
     paddingHorizontal: 14,
-    height: 42,
+    height: 44,
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slate,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
   },
   sendBtn: {
-    backgroundColor: T.violet,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1.5,
+    backgroundColor: T.pink,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
+    ...TravelTheme.shadows.popSm,
   },
   endedCard: {
     backgroundColor: T.white,
-    borderRadius: 22,
-    borderWidth: 1.5,
+    borderRadius: 24,
+    borderWidth: 2,
     borderColor: T.slate,
-    padding: 20,
+    padding: 22,
     alignItems: 'center',
-    marginTop: 14,
+    marginTop: 16,
     ...TravelTheme.shadows.popMd,
   },
   endedIconTile: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    backgroundColor: T.yellowSoft,
-    borderWidth: 1.5,
+    width: 56,
+    height: 56,
+    borderRadius: 20,
+    backgroundColor: T.yellow,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
+    transform: [{ rotate: '-3deg' }],
+    ...TravelTheme.shadows.popSm,
   },
   endedTitle: {
-    fontSize: 19,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 20,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
     marginBottom: 4,
   },
   endedSubtitle: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
+    color: T.slateSubtle,
     textAlign: 'center',
     lineHeight: 18,
-    marginBottom: 14,
+    marginBottom: 16,
   },
   closeBtn: {
     backgroundColor: T.violet,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
+    paddingVertical: 11,
+    paddingHorizontal: 22,
     ...TravelTheme.shadows.button,
   },
   closeBtnText: {
     color: '#FFFFFF',
     fontSize: 13.5,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
   },
 });

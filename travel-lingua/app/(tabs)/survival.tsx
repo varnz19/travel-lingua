@@ -41,6 +41,7 @@ import { getApiBaseUrl } from '../../services/apiConfig';
 
 const T = TravelTheme.colors;
 const CONFETTI_TILES = [T.yellowSoft, T.pinkSoft, T.mintSoft, T.violetSoft];
+const CONFETTI_ACCENTS = [T.yellow, T.pink, T.mint, T.violet];
 
 export default function LearnScreen() {
   const router = useRouter();
@@ -129,7 +130,7 @@ export default function LearnScreen() {
       const pulseLoop = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
-            toValue: 1.12,
+            toValue: 1.14,
             duration: 420,
             useNativeDriver: true,
           }),
@@ -320,33 +321,32 @@ export default function LearnScreen() {
             />
           }
         >
-          {/* ── Top Header ─────────────────────────────────── */}
           {!selectedCategory ? (
             <View style={styles.header}>
               <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={styles.headerTitle}>Phrasebook</Text>
+                <StickerBadge label="SURVIVAL PHRASEBOOK" bg={T.mint} tilt={-1.5} />
+                <Text style={styles.headerTitle}>Learn Phrases</Text>
                 <Text style={styles.headerSub}>
                   Essential situations for {trip?.destination || 'Japan'}
                 </Text>
               </View>
               <View style={styles.daysBadge}>
                 <Text style={styles.daysBadgeNum}>{daysRemaining}d</Text>
-                <Text style={styles.daysBadgeLabel}>LEFT</Text>
+                <Text style={styles.daysBadgeLabel}>TO FLIGHT</Text>
               </View>
             </View>
           ) : (
             <View style={styles.detailHeader}>
               <TouchableOpacity style={styles.backBtn} onPress={handleBackToCategories}>
-                <ArrowLeft size={16} color={T.slate} strokeWidth={2.5} />
-                <Text style={styles.backBtnText}>Categories</Text>
+                <ArrowLeft size={16} color={T.slate} strokeWidth={2.6} />
+                <Text style={styles.backBtnText}>All Categories</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.speedToggleBtn} onPress={toggleSpeechSpeed}>
-                <Text style={styles.speedToggleText}>{speechRate}x</Text>
+                <Text style={styles.speedToggleText}>Speed: {speechRate}x</Text>
               </TouchableOpacity>
             </View>
           )}
 
-          {/* ── Segment Pill Tabs ──────────────────────────── */}
           {!selectedCategory && (
             <View style={styles.segmentContainer}>
               <TouchableOpacity
@@ -384,14 +384,15 @@ export default function LearnScreen() {
             </View>
           )}
 
-          {/* ── Semantic Search Pill Bar ───────────────────── */}
           {!selectedCategory && activeTab === 'categories' && (
             <View style={styles.searchBarWrapper}>
               <View style={styles.searchBarBox}>
-                <Search size={16} color={T.slateMuted} strokeWidth={2.3} />
+                <View style={styles.searchIconDot}>
+                  <Search size={14} color={T.slate} strokeWidth={2.5} />
+                </View>
                 <TextInput
                   style={styles.searchInput}
-                  placeholder="Search phrases (wash hands, bill, taxi)..."
+                  placeholder="Search concepts (wash hands, bill, taxi)..."
                   placeholderTextColor={T.slateMuted}
                   value={searchQuery}
                   onChangeText={handleSearchChange}
@@ -402,22 +403,22 @@ export default function LearnScreen() {
                     style={styles.clearSearchBtn}
                     onPress={() => handleSearchChange('')}
                   >
-                    <X size={13} color={T.slate} strokeWidth={2.4} />
+                    <X size={13} color={T.slate} strokeWidth={2.5} />
                   </TouchableOpacity>
                 )}
               </View>
             </View>
           )}
 
-          {/* ── Semantic Search Results ────────────────────── */}
           {!selectedCategory &&
             activeTab === 'categories' &&
             searchQuery.trim().length > 0 && (
               <View style={styles.searchResultsContainer}>
                 <StickerBadge
-                  label={`MATCHES (${searchResults.length})`}
-                  bg={T.violetSoft}
-                  icon={<Sparkles size={11} color={T.slate} strokeWidth={2.4} />}
+                  label={`EMBEDDING MATCHES (${searchResults.length})`}
+                  bg={T.pink}
+                  tilt={-1}
+                  icon={<Sparkles size={11} color={T.slate} strokeWidth={2.5} />}
                 />
 
                 {searchResults.map((item, idx) => (
@@ -427,10 +428,15 @@ export default function LearnScreen() {
                         <View
                           style={[
                             styles.matchCategoryPill,
-                            { backgroundColor: CONFETTI_TILES[idx % 4] },
+                            { backgroundColor: CONFETTI_ACCENTS[idx % 4] },
                           ]}
                         >
-                          <Text style={styles.matchCategoryBadge}>
+                          <Text
+                            style={[
+                              styles.matchCategoryBadge,
+                              idx % 4 === 3 && { color: '#FFFFFF' },
+                            ]}
+                          >
                             {(item.category || 'phrase').toUpperCase()}
                           </Text>
                         </View>
@@ -454,14 +460,13 @@ export default function LearnScreen() {
                         });
                       }}
                     >
-                      <Volume2 size={16} color={T.slate} strokeWidth={2.4} />
+                      <Volume2 size={17} color={T.slate} strokeWidth={2.5} />
                     </TouchableOpacity>
                   </View>
                 ))}
               </View>
             )}
 
-          {/* ── VIEW 1: CATEGORIES LIST ────────────────────── */}
           {!selectedCategory &&
             activeTab === 'categories' &&
             searchQuery.trim().length === 0 && (
@@ -473,6 +478,7 @@ export default function LearnScreen() {
                     savedCompleted.includes(p.id)
                   ).length;
                   const tileBg = CONFETTI_TILES[idx % CONFETTI_TILES.length];
+                  const arrowBg = CONFETTI_ACCENTS[idx % CONFETTI_ACCENTS.length];
 
                   return (
                     <AnimatedPressable
@@ -489,33 +495,38 @@ export default function LearnScreen() {
                           <Text style={styles.catTitleText}>{cat.label}</Text>
                           {isPackDownloaded && (
                             <View style={styles.cachedDot}>
-                              <WifiOff size={10} color={T.slate} strokeWidth={2.4} />
+                              <WifiOff size={10} color={T.slate} strokeWidth={2.5} />
                             </View>
                           )}
                         </View>
-                        <Text style={styles.catSubtitleText} numberOfLines={1}>
-                          {cat.description}
-                        </Text>
-                        <Text style={styles.catMetaText}>
-                          {cat.phraseCount} phrases • {masteredInCat}/{cat.phraseCount} mastered
-                        </Text>
+                        <Text style={styles.catSubtitleText}>{cat.description}</Text>
+                        <View style={styles.catMetaPill}>
+                          <Text style={styles.catMetaText}>
+                            {cat.phraseCount} phrases • {masteredInCat}/{cat.phraseCount} mastered
+                          </Text>
+                        </View>
                       </View>
 
-                      <ChevronRight size={18} color={T.slateMuted} strokeWidth={2.3} />
+                      <View style={[styles.catArrowCircle, { backgroundColor: arrowBg }]}>
+                        <ChevronRight
+                          size={16}
+                          color={idx % 4 === 3 ? '#FFFFFF' : T.slate}
+                          strokeWidth={2.8}
+                        />
+                      </View>
                     </AnimatedPressable>
                   );
                 })}
               </View>
             )}
 
-          {/* ── VIEW 2: CATEGORY DETAIL PHRASE LIST ────────── */}
           {selectedCategory && activeCategoryObj && (
             <View>
               <View style={styles.catHeroCard}>
                 <View style={styles.catHeroIconCircle}>
                   <Text style={styles.catHeroIconText}>{activeCategoryObj.icon}</Text>
                 </View>
-                <View style={{ flex: 1, paddingLeft: 12 }}>
+                <View style={{ flex: 1, paddingLeft: 14 }}>
                   <Text style={styles.catHeroTitle}>{activeCategoryObj.label}</Text>
                   <Text style={styles.catHeroSub}>{activeCategoryObj.description}</Text>
                 </View>
@@ -524,9 +535,9 @@ export default function LearnScreen() {
               <View style={styles.packStatusRow}>
                 {downloadedPacks.includes(activeCategoryObj.packId) ? (
                   <View style={styles.packCachedRow}>
-                    <CheckCircle2 size={15} color={T.mintDark} strokeWidth={2.5} />
+                    <CheckCircle2 size={15} color={T.slate} strokeWidth={2.6} />
                     <Text style={styles.packCachedLabel}>
-                      Cached for Offline Use
+                      Audio Cached for Offline Abroad Use
                     </Text>
                   </View>
                 ) : (
@@ -535,21 +546,25 @@ export default function LearnScreen() {
                     onPress={() => handleStartDownloadPack(activeCategoryObj.packId)}
                     disabled={downloadingPackId === activeCategoryObj.packId}
                   >
-                    <Download size={14} color="#FFFFFF" strokeWidth={2.5} />
+                    <Download size={14} color="#FFFFFF" strokeWidth={2.6} />
                     <Text style={styles.packDownloadBtnLabel}>
                       {downloadingPackId === activeCategoryObj.packId
                         ? 'Caching Audio...'
-                        : 'Download Offline Audio Pack'}
+                        : 'Download Category Audio Pack'}
                     </Text>
                   </TouchableOpacity>
                 )}
               </View>
 
-              <Text style={styles.listCountLabel}>
-                PHRASES ({categoryPhrases.length})
-              </Text>
+              <View style={{ marginBottom: 10 }}>
+                <StickerBadge
+                  label={`PHRASES (${categoryPhrases.length})`}
+                  bg={T.yellow}
+                  tilt={-1}
+                />
+              </View>
 
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 12 }}>
                 {categoryPhrases.map((phrase) => {
                   const isChecked = savedCompleted.includes(phrase.id);
                   const isPlaying = playingPhraseId === phrase.id;
@@ -569,7 +584,7 @@ export default function LearnScreen() {
                       >
                         <View style={[styles.checkBox, isChecked && styles.checkBoxActive]}>
                           {isChecked && (
-                            <CheckCircle2 size={14} color={T.slate} strokeWidth={2.6} />
+                            <CheckCircle2 size={15} color={T.slate} strokeWidth={2.8} />
                           )}
                         </View>
                       </TouchableOpacity>
@@ -582,6 +597,7 @@ export default function LearnScreen() {
                         </Text>
 
                         <View style={[styles.englishBox, isPlaying && styles.englishBoxActive]}>
+                          <Text style={styles.englishBoxLabel}>ENGLISH MEANING</Text>
                           <Text style={styles.phraseEnglish}>{phrase.translation}</Text>
                         </View>
 
@@ -590,17 +606,13 @@ export default function LearnScreen() {
 
                       <View style={styles.actionColumn}>
                         <TouchableOpacity
-                          style={[
-                            styles.actionBtn,
-                            styles.actionBtnSound,
-                            isPlaying && styles.actionBtnPlaying,
-                          ]}
+                          style={[styles.actionBtn, styles.actionBtnSound, isPlaying && styles.actionBtnPlaying]}
                           onPress={() => handleToggleSound(phrase)}
                         >
                           {isPlaying ? (
-                            <VolumeX size={15} color="#FFFFFF" strokeWidth={2.4} />
+                            <VolumeX size={15} color="#FFFFFF" strokeWidth={2.5} />
                           ) : (
-                            <Volume2 size={15} color={T.slate} strokeWidth={2.4} />
+                            <Volume2 size={15} color={T.slate} strokeWidth={2.5} />
                           )}
                         </TouchableOpacity>
 
@@ -608,7 +620,7 @@ export default function LearnScreen() {
                           style={[styles.actionBtn, { backgroundColor: T.pinkSoft }]}
                           onPress={() => openPronunciationPractice(phrase)}
                         >
-                          <Mic size={15} color={T.slate} strokeWidth={2.4} />
+                          <Mic size={15} color={T.slate} strokeWidth={2.5} />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -618,16 +630,16 @@ export default function LearnScreen() {
             </View>
           )}
 
-          {/* ── VIEW 3: OFFLINE AUDIO PACKS ─────────────────── */}
           {!selectedCategory && activeTab === 'packs' && (
             <View>
               <View style={styles.offlineInfoBanner}>
                 <Text style={styles.offlineHelperText}>
-                  Download voice packs before takeoff so pronunciation audio works offline.
+                  ✈️ Download pre-rendered native voice packs to practice pronunciation on
+                  airplanes or overseas without Wi-Fi.
                 </Text>
               </View>
 
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 12 }}>
                 {packs.map((pack, idx) => {
                   const isDownloaded = downloadedPacks.includes(pack.id);
                   const isDownloading = downloadingPackId === pack.id;
@@ -645,9 +657,7 @@ export default function LearnScreen() {
                         </View>
                         <View style={{ flex: 1, paddingHorizontal: 12 }}>
                           <Text style={styles.packCardTitle}>{pack.title}</Text>
-                          <Text style={styles.packCardSub} numberOfLines={1}>
-                            {pack.description}
-                          </Text>
+                          <Text style={styles.packCardSub}>{pack.description}</Text>
                           <Text style={styles.packMetaText}>
                             {pack.phraseCount} phrases • {pack.sizeBytes}
                           </Text>
@@ -655,8 +665,8 @@ export default function LearnScreen() {
 
                         {isDownloaded ? (
                           <View style={styles.downloadedPill}>
-                            <CheckCircle2 size={12} color={T.slate} strokeWidth={2.5} />
-                            <Text style={styles.downloadedPillText}>Saved</Text>
+                            <CheckCircle2 size={13} color={T.slate} strokeWidth={2.6} />
+                            <Text style={styles.downloadedPillText}>Cached</Text>
                           </View>
                         ) : (
                           <TouchableOpacity
@@ -664,9 +674,9 @@ export default function LearnScreen() {
                             onPress={() => handleStartDownloadPack(pack.id)}
                             disabled={isDownloading}
                           >
-                            <Download size={12} color="#FFFFFF" strokeWidth={2.5} />
+                            <Download size={13} color="#FFFFFF" strokeWidth={2.6} />
                             <Text style={styles.downloadPackBtnText}>
-                              {isDownloading ? '...' : 'Get'}
+                              {isDownloading ? 'Caching...' : 'Download'}
                             </Text>
                           </TouchableOpacity>
                         )}
@@ -679,7 +689,6 @@ export default function LearnScreen() {
           )}
         </ScrollView>
 
-        {/* ── PRONUNCIATION TRAINER BOTTOM SHEET ─────────── */}
         <Modal
           visible={practicePhrase !== null}
           animationType="slide"
@@ -688,14 +697,18 @@ export default function LearnScreen() {
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <View style={styles.dragHandle} />
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitleText}>Pronunciation Coach</Text>
+                <StickerBadge
+                  label="PRONUNCIATION TRAINER"
+                  bg={T.pink}
+                  tilt={-1.5}
+                  icon={<Sparkles size={11} color={T.slate} strokeWidth={2.5} />}
+                />
                 <TouchableOpacity
                   onPress={closePronunciationPractice}
                   style={styles.modalCloseIcon}
                 >
-                  <X size={17} color={T.slate} strokeWidth={2.4} />
+                  <X size={18} color={T.slate} strokeWidth={2.6} />
                 </TouchableOpacity>
               </View>
 
@@ -705,9 +718,14 @@ export default function LearnScreen() {
                     <Text style={styles.practicePhraseJapanese}>
                       {practicePhrase.text}
                     </Text>
-                    <Text style={styles.practiceEnglishText}>
-                      {practicePhrase.translation}
-                    </Text>
+
+                    <View style={styles.practiceEnglishBox}>
+                      <Text style={styles.practiceEnglishLabel}>ENGLISH MEANING</Text>
+                      <Text style={styles.practiceEnglishText}>
+                        {practicePhrase.translation}
+                      </Text>
+                    </View>
+
                     <Text style={styles.practicePhonetics}>
                       🗣️ {practicePhrase.pronunciation}
                     </Text>
@@ -716,8 +734,10 @@ export default function LearnScreen() {
                       style={styles.referenceAudioBtn}
                       onPress={playReferenceAudio}
                     >
-                      <Volume2 size={15} color={T.slate} strokeWidth={2.4} />
-                      <Text style={styles.referenceAudioText}>Listen to Native Audio</Text>
+                      <Volume2 size={16} color={T.slate} strokeWidth={2.5} />
+                      <Text style={styles.referenceAudioText}>
+                        Listen to Native Pronunciation
+                      </Text>
                     </TouchableOpacity>
                   </View>
 
@@ -737,24 +757,28 @@ export default function LearnScreen() {
                         {analyzingAudio ? (
                           <ActivityIndicator color="#FFFFFF" size="large" />
                         ) : (
-                          <Mic size={34} color="#FFFFFF" strokeWidth={2.4} />
+                          <Mic size={36} color="#FFFFFF" strokeWidth={2.5} />
                         )}
                       </TouchableOpacity>
                     </Animated.View>
 
                     <Text style={styles.recordStatusTitle}>
                       {isRecording
-                        ? 'Listening...'
+                        ? 'Listening... Speak clearly into mic'
                         : analyzingAudio
-                        ? 'Scoring pronunciation...'
+                        ? 'Analyzing cadence & pitch...'
                         : practiceScore !== null
-                        ? 'Result Ready'
-                        : 'Tap Mic to Speak'}
+                        ? 'Pronunciation Evaluated!'
+                        : 'Tap Microphone to Speak'}
                     </Text>
                     <Text style={styles.recordStatusSub}>
                       {isRecording
-                        ? 'Say the Japanese phrase clearly'
-                        : 'Match cadence and pronunciation'}
+                        ? 'Say the Japanese phrase out loud'
+                        : analyzingAudio
+                        ? 'Matching against native phonetic model'
+                        : practiceScore !== null
+                        ? 'Logged to your Travel Readiness breakdown'
+                        : 'Say the phrase in Japanese and test your accuracy'}
                     </Text>
                   </View>
 
@@ -769,22 +793,23 @@ export default function LearnScreen() {
                                 ? T.mint
                                 : displayScore >= 65
                                 ? T.yellow
-                                : T.coralSoft,
+                                : T.coral,
                           },
                         ]}
                       >
                         <Text style={styles.scoreNumText}>{displayScore}%</Text>
+                        <Text style={styles.scoreSubText}>ACCURACY</Text>
                       </View>
 
-                      <View style={{ flex: 1, paddingLeft: 12 }}>
+                      <View style={{ flex: 1, paddingLeft: 14 }}>
                         <Text style={styles.scoreFeedbackTitle}>
                           {displayScore >= 90
-                            ? 'Excellent clarity!'
+                            ? '🌟 Excellent! Native-level clarity.'
                             : displayScore >= 75
-                            ? 'Good pronunciation!'
+                            ? '👍 Good attempt! Clear pronunciation.'
                             : displayScore >= 50
-                            ? 'Almost there — practice cadence'
-                            : 'Try listening first'}
+                            ? '⚠️ Partially understood. Practice cadence.'
+                            : '❌ Try Again. Listen to audio first.'}
                         </Text>
                         {practiceFeedback ? (
                           <Text style={styles.scoreFeedbackDetail}>{practiceFeedback}</Text>
@@ -793,7 +818,7 @@ export default function LearnScreen() {
                           <Text
                             style={[
                               styles.scoreFeedbackDetail,
-                              { marginTop: 3, fontFamily: 'PlusJakartaSans_700Bold', color: T.violetDark },
+                              { marginTop: 4, fontFamily: 'PlusJakartaSans_700Bold', color: T.violetDark },
                             ]}
                           >
                             Heard: "{lastSpokenText}"
@@ -809,8 +834,8 @@ export default function LearnScreen() {
                         style={styles.retryBtn}
                         onPress={startPronounceRecording}
                       >
-                        <RotateCcw size={15} color={T.slate} strokeWidth={2.4} />
-                        <Text style={styles.retryBtnText}>Retry</Text>
+                        <RotateCcw size={15} color={T.slate} strokeWidth={2.5} />
+                        <Text style={styles.retryBtnText}>Try Again</Text>
                       </TouchableOpacity>
                     )}
 
@@ -819,7 +844,7 @@ export default function LearnScreen() {
                       onPress={closePronunciationPractice}
                     >
                       <Text style={styles.doneBtnText}>
-                        {practiceScore !== null ? 'Done' : 'Close'}
+                        {practiceScore !== null ? 'Done' : 'Cancel'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -840,100 +865,106 @@ const styles = StyleSheet.create({
   },
   container: {
     paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'ios' ? 10 : 18,
-    paddingBottom: 32,
+    paddingTop: Platform.OS === 'ios' ? 14 : 22,
+    paddingBottom: 118,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 18,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
+    marginTop: 6,
   },
   headerSub: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
+    color: T.slateSubtle,
     marginTop: 2,
   },
   daysBadge: {
-    backgroundColor: T.white,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    backgroundColor: T.yellow,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
+    transform: [{ rotate: '2deg' }],
+    ...TravelTheme.shadows.popMd,
   },
   daysBadgeNum: {
-    fontSize: 16,
+    fontSize: 18,
     fontFamily: 'Outfit_800ExtraBold',
-    color: T.violetDark,
+    color: T.slate,
   },
   daysBadgeLabel: {
     fontSize: 8.5,
-    fontFamily: 'Outfit_700Bold',
-    color: T.slateMuted,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
     letterSpacing: 0.6,
   },
   detailHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
-    gap: 5,
+    gap: 6,
+    ...TravelTheme.shadows.popSm,
   },
   backBtnText: {
     fontSize: 12.5,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   speedToggleBtn: {
-    backgroundColor: T.white,
+    backgroundColor: T.yellow,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
+    ...TravelTheme.shadows.popSm,
   },
   speedToggleText: {
-    fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 11.5,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   segmentContainer: {
     flexDirection: 'row',
-    backgroundColor: T.creamWell,
+    backgroundColor: T.white,
     borderRadius: 999,
-    padding: 3,
-    borderWidth: 1.5,
+    padding: 4,
+    borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 14,
+    marginBottom: 16,
+    ...TravelTheme.shadows.popSm,
   },
   segmentBtn: {
     flex: 1,
-    paddingVertical: 8,
+    paddingVertical: 9,
     alignItems: 'center',
     borderRadius: 999,
   },
   segmentBtnActive: {
-    backgroundColor: T.white,
-    borderWidth: 1.5,
+    backgroundColor: T.yellow,
+    borderWidth: 2,
     borderColor: T.slate,
   },
   segmentText: {
@@ -943,32 +974,32 @@ const styles = StyleSheet.create({
   },
   segmentTextActive: {
     color: T.slate,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
   },
   categoriesList: {
-    gap: 10,
+    gap: 12,
   },
   cleanCategoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
-    borderRadius: 20,
-    padding: 13,
-    borderWidth: 1.5,
+    borderRadius: 22,
+    padding: 14,
+    borderWidth: 2,
     borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popMd,
   },
   catIconCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    borderWidth: 1.5,
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
   catIconEmoji: {
-    fontSize: 21,
+    fontSize: 23,
   },
   catTextContainer: {
     flex: 1,
@@ -980,136 +1011,147 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   catTitleText: {
-    fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 15.5,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   cachedDot: {
-    backgroundColor: T.mintSoft,
+    backgroundColor: T.mint,
     padding: 3,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: T.slate,
   },
   catSubtitleText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
-    marginTop: 1,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  catMetaPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: T.slateSoft,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 5,
+    borderWidth: 1,
+    borderColor: T.slateLine,
   },
   catMetaText: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateMuted,
-    marginTop: 3,
+    fontSize: 10,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: T.slateSubtle,
   },
-
-  // Category Detail Screen
-  catHeroCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: T.white,
-    borderRadius: 20,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    marginBottom: 10,
-    ...TravelTheme.shadows.popSm,
-  },
-  catHeroIconCircle: {
-    width: 48,
-    height: 48,
+  catArrowCircle: {
+    width: 32,
+    height: 32,
     borderRadius: 16,
-    backgroundColor: T.yellowSoft,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  catHeroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: T.violetSoft,
+    borderRadius: 22,
+    padding: 16,
+    borderWidth: 2,
+    borderColor: T.slate,
+    marginBottom: 12,
+    ...TravelTheme.shadows.popMd,
+  },
+  catHeroIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: T.yellow,
+    borderWidth: 2,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...TravelTheme.shadows.popSm,
+  },
   catHeroIconText: {
-    fontSize: 23,
+    fontSize: 24,
   },
   catHeroTitle: {
-    fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 18,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   catHeroSub: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
-    marginTop: 1,
+    color: T.slateSubtle,
+    marginTop: 2,
+    lineHeight: 16,
   },
   packStatusRow: {
-    marginBottom: 14,
+    marginBottom: 16,
   },
   packDownloadBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: T.violet,
-    height: 44,
+    paddingVertical: 11,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     gap: 7,
     ...TravelTheme.shadows.button,
   },
   packDownloadBtnLabel: {
-    fontSize: 12.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 13,
+    fontFamily: 'Outfit_800ExtraBold',
     color: '#FFFFFF',
   },
   packCachedRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.mintSoft,
+    backgroundColor: T.mint,
     paddingVertical: 9,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     gap: 6,
+    ...TravelTheme.shadows.popSm,
   },
   packCachedLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-  },
-  listCountLabel: {
-    fontSize: 10.5,
-    fontFamily: 'Outfit_700Bold',
-    color: T.slateMuted,
-    letterSpacing: 0.9,
-    marginBottom: 8,
   },
   phraseCard: {
     flexDirection: 'row',
     backgroundColor: T.white,
-    borderRadius: 20,
-    padding: 13,
-    borderWidth: 1.5,
+    borderRadius: 22,
+    padding: 14,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'flex-start',
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popMd,
   },
   phraseCardChecked: {
-    backgroundColor: T.cream,
-    opacity: 0.8,
+    backgroundColor: T.mintSoft,
   },
   phraseCardActive: {
-    borderColor: T.violetDark,
-    backgroundColor: T.violetSoft,
+    backgroundColor: T.yellowSoft,
   },
   checkButton: {
     paddingRight: 10,
     paddingTop: 2,
   },
   checkBox: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1119,216 +1161,225 @@ const styles = StyleSheet.create({
     backgroundColor: T.mint,
   },
   phraseJapanese: {
-    fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 16.5,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    marginBottom: 5,
+    marginBottom: 6,
   },
   phraseDoneText: {
     textDecorationLine: 'line-through',
-    color: T.slateMuted,
+    color: T.slateSubtle,
   },
   englishBox: {
     backgroundColor: T.cream,
-    borderRadius: 12,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    borderWidth: 1,
-    borderColor: T.slateLine,
-    marginBottom: 5,
+    borderRadius: 14,
+    padding: 9,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    marginBottom: 6,
   },
   englishBoxActive: {
     backgroundColor: T.white,
   },
+  englishBoxLabel: {
+    fontSize: 8.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.violetDark,
+    letterSpacing: 0.7,
+    marginBottom: 2,
+  },
   phraseEnglish: {
     fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slate,
+    lineHeight: 18,
   },
   phraseRomaji: {
     fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slateSubtle,
   },
   actionColumn: {
     gap: 8,
   },
   actionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
+    ...TravelTheme.shadows.popSm,
   },
   actionBtnSound: {
-    backgroundColor: T.yellowSoft,
+    backgroundColor: T.yellow,
   },
   actionBtnPlaying: {
     backgroundColor: T.violet,
   },
   offlineInfoBanner: {
-    backgroundColor: T.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: T.slateLine,
+    backgroundColor: T.yellowSoft,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: T.slate,
     padding: 12,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   offlineHelperText: {
     fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateSubtle,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slate,
     lineHeight: 18,
   },
   packCard: {
     backgroundColor: T.white,
-    borderRadius: 20,
-    padding: 13,
-    borderWidth: 1.5,
+    borderRadius: 22,
+    padding: 14,
+    borderWidth: 2,
     borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popMd,
   },
   packHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   packEmojiBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
   packIconEmoji: {
-    fontSize: 21,
+    fontSize: 22,
   },
   packCardTitle: {
-    fontSize: 14.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 15,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   packCardSub: {
     fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
-    marginTop: 1,
+    marginTop: 2,
   },
   packMetaText: {
     fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slateMuted,
-    marginTop: 2,
+    marginTop: 3,
   },
   downloadPackBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.violet,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
-    gap: 4,
+    gap: 5,
+    ...TravelTheme.shadows.popSm,
   },
   downloadPackBtnText: {
     fontSize: 11.5,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: '#FFFFFF',
   },
   downloadedPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: T.mintSoft,
+    backgroundColor: T.mint,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     gap: 4,
   },
   downloadedPillText: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-
-  // Bottom Sheet Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(30, 41, 59, 0.45)',
+    backgroundColor: 'rgba(30, 41, 59, 0.55)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: T.white,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1.5,
+    backgroundColor: T.cream,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderWidth: 2.5,
     borderColor: T.slate,
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    paddingTop: 10,
-    maxHeight: '88%',
-  },
-  dragHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: 999,
-    backgroundColor: T.slateLine,
-    alignSelf: 'center',
-    marginBottom: 10,
+    padding: 22,
+    maxHeight: '90%',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: T.slateLine,
-  },
-  modalTitleText: {
-    fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
-    color: T.slate,
+    borderBottomWidth: 2,
+    borderBottomColor: T.slate,
   },
   modalCloseIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: T.cream,
-    borderWidth: 1,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: T.yellow,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
   practicePhraseCard: {
-    backgroundColor: T.cream,
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1.5,
+    backgroundColor: T.white,
+    borderRadius: 22,
+    padding: 18,
+    borderWidth: 2,
     borderColor: T.slate,
+    marginTop: 6,
+    ...TravelTheme.shadows.popMd,
   },
   practicePhraseJapanese: {
-    fontSize: 20,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 22,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: 10,
+  },
+  practiceEnglishBox: {
+    backgroundColor: T.yellowSoft,
+    borderRadius: 14,
+    padding: 10,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    marginBottom: 10,
+  },
+  practiceEnglishLabel: {
+    fontSize: 9,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slateMuted,
+    letterSpacing: 0.7,
+    textAlign: 'center',
+    marginBottom: 2,
   },
   practiceEnglishText: {
-    fontSize: 14,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateSubtle,
+    fontSize: 14.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: T.slate,
     textAlign: 'center',
-    marginBottom: 6,
   },
   practicePhonetics: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slateSubtle,
     textAlign: 'center',
     marginBottom: 12,
   },
@@ -1336,32 +1387,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.white,
-    paddingVertical: 9,
+    backgroundColor: T.mint,
+    paddingVertical: 10,
     borderRadius: 999,
     gap: 6,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
+    ...TravelTheme.shadows.popSm,
   },
   referenceAudioText: {
     fontSize: 12.5,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   recorderCenter: {
     alignItems: 'center',
-    marginVertical: 20,
+    marginVertical: 22,
   },
   bigMicButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 86,
+    height: 86,
+    borderRadius: 43,
     backgroundColor: T.violet,
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
-    ...TravelTheme.shadows.popMd,
+    ...TravelTheme.shadows.popLg,
   },
   bigMicButtonRecording: {
     backgroundColor: T.pink,
@@ -1370,44 +1422,50 @@ const styles = StyleSheet.create({
     backgroundColor: T.slate,
   },
   recordStatusTitle: {
-    fontSize: 15.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 16,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    marginTop: 12,
+    marginTop: 14,
   },
   recordStatusSub: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
-    marginTop: 2,
+    color: T.slateSubtle,
+    marginTop: 3,
+    textAlign: 'center',
   },
   scoreFeedbackBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: T.cream,
-    borderRadius: 18,
-    padding: 13,
-    borderWidth: 1.5,
+    backgroundColor: T.white,
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 2,
     borderColor: T.slate,
     marginBottom: 14,
+    ...TravelTheme.shadows.popMd,
   },
   scoreCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
   },
   scoreNumText: {
-    fontSize: 17,
+    fontSize: 22,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+  },
+  scoreSubText: {
+    fontSize: 8.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   scoreFeedbackTitle: {
     fontSize: 13.5,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   scoreFeedbackDetail: {
@@ -1419,23 +1477,25 @@ const styles = StyleSheet.create({
   practiceFooterRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 4,
+    marginTop: 6,
+    marginBottom: 12,
   },
   retryBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.cream,
-    height: 46,
+    backgroundColor: T.yellow,
+    paddingVertical: 13,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     gap: 6,
+    ...TravelTheme.shadows.button,
   },
   retryBtnText: {
     fontSize: 13.5,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   doneBtn: {
@@ -1443,30 +1503,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: T.violet,
-    height: 46,
+    paddingVertical: 13,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     ...TravelTheme.shadows.button,
   },
   doneBtnText: {
     fontSize: 13.5,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: '#FFFFFF',
   },
   searchBarWrapper: {
-    marginBottom: 14,
+    marginBottom: 18,
   },
   searchBarBox: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
     borderRadius: 999,
+    borderWidth: 2,
+    borderColor: T.slate,
+    paddingHorizontal: 10,
+    height: 48,
+    gap: 8,
+    ...TravelTheme.shadows.popSm,
+  },
+  searchIconDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: T.violetSoft,
     borderWidth: 1.5,
     borderColor: T.slate,
-    paddingHorizontal: 14,
-    height: 46,
-    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchInput: {
     flex: 1,
@@ -1475,43 +1546,45 @@ const styles = StyleSheet.create({
     color: T.slate,
   },
   clearSearchBtn: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: T.cream,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: T.slateSoft,
+    borderWidth: 1.5,
+    borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
   searchResultsContainer: {
-    marginBottom: 18,
-    gap: 10,
+    marginBottom: 20,
+    gap: 12,
   },
   searchResultCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
-    borderRadius: 20,
-    padding: 13,
-    borderWidth: 1.5,
+    borderRadius: 22,
+    padding: 14,
+    borderWidth: 2,
     borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popMd,
   },
   matchScoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   matchCategoryPill: {
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: T.slate,
   },
   matchCategoryBadge: {
-    fontSize: 8.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 9,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   matchScoreText: {
@@ -1520,31 +1593,32 @@ const styles = StyleSheet.create({
     color: T.mintDark,
   },
   searchResultJapanese: {
-    fontSize: 15.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 16.5,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
+    marginBottom: 2,
   },
   searchResultEnglish: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateSubtle,
-    marginTop: 1,
+    marginBottom: 2,
   },
   searchResultPhonetic: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateMuted,
-    marginTop: 1,
   },
   searchAudioBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: T.yellowSoft,
-    borderWidth: 1.5,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: T.yellow,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 10,
+    ...TravelTheme.shadows.popSm,
   },
 });

@@ -12,7 +12,9 @@ export default function Index() {
   if (loading) {
     return (
       <View style={styles.loadingWrap}>
-        <ActivityIndicator size="large" color={T.violet} />
+        <View style={styles.spinnerBox}>
+          <ActivityIndicator size="large" color={T.violet} />
+        </View>
       </View>
     );
   }
@@ -30,5 +32,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: T.cream,
+  },
+  spinnerBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: T.yellow,
+    borderWidth: 2,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...TravelTheme.shadows.popMd,
   },
 });

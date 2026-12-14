@@ -1,18 +1,13 @@
 import { Platform } from 'react-native';
 
 /**
- * Playful Geometric Mobile App Design System — Travel-Lingua
- * Clean White & Cream-White mobile canvas, native app proportions,
- * crisp geometric shapes (pills, circles, rounded cards), tactile mobile button depth,
- * and Outfit + Plus Jakarta Sans typography.
+ * Playful Geometric Design System for Travel-Lingua
+ * Philosophy: "Stable grid, wild decoration." — Tactile optimism, warm cream canvas,
+ * chunky 2px Slate-800 borders, hard offset pop shadows, confetti accents,
+ * pill buttons, and Outfit + Plus Jakarta Sans geometric typography.
  */
 
-const createTactileShadow = (
-  offsetX: number,
-  offsetY: number,
-  color: string = '#1E293B',
-  elevation: number = 3
-) => ({
+const createPopShadow = (offsetX: number, offsetY: number, color: string = '#1E293B', elevation: number = 4) => ({
   shadowColor: color,
   shadowOffset: { width: offsetX, height: offsetY },
   shadowOpacity: 1,
@@ -27,84 +22,81 @@ const createTactileShadow = (
 
 export const TravelTheme = {
   colors: {
-    // ── Clean White & Cream-White Mobile Surfaces ──────────────────
-    cream: '#FFFDF8',          // Clean Cream-White primary app background
-    creamWell: '#F7F4EC',      // Soft warm cream-white for inputs & secondary wells
-    creamBorder: '#E6E1D6',    // Subtle warm divider line
-    white: '#FFFFFF',          // Pure crisp white card surface
+    // ── Core Playful Geometric Palette ─────────────────────────────
+    cream: '#FFFDF5',          // Warm Cream primary canvas
+    white: '#FFFFFF',          // Crisp white card surface
+    slate: '#1E293B',          // Slate 800: Primary text, 2px chunky borders & hard shadows
+    slateMuted: '#64748B',     // Slate 500: Secondary copy & muted labels
+    slateSubtle: '#475569',    // Slate 600: Mid-contrast body text
+    slateSoft: '#F1F5F9',      // Slate 100: Muted inner box surface
+    slateLine: '#CBD5E1',      // Slate 300: Subtle internal dividers
 
-    slate: '#1E293B',          // Slate 800: Primary text & crisp geometric borders
-    slateMuted: '#64748B',     // Slate 500: Muted labels & placeholders
-    slateSubtle: '#475569',    // Slate 600: Secondary copy
-    slateSoft: '#F7F4EC',      // Warm cream-white recessed fill (replaces cold web gray)
-    slateLine: '#E2DDD2',      // Soft warm divider
+    // ── Confetti Accent Tokens ─────────────────────────────────────
+    violet: '#8B5CF6',         // Primary Accent (Electric Violet)
+    violetDark: '#7C3AED',     // Active / Pressed Violet
+    violetSoft: '#EDE9FE',     // Soft Violet Pastel Bento Tint
 
-    // ── Playful Geometric Accent Palette ───────────────────────────
-    violet: '#8B5CF6',         // Primary App Accent
-    violetDark: '#7C3AED',
-    violetSoft: '#F3EFFE',     // Whisper-light violet tint for icon shapes
-
-    pink: '#F472B6',           // Secondary Geometric Accent
+    pink: '#F472B6',           // Secondary Accent (Hot Pink)
     pinkDark: '#EC4899',
-    pinkSoft: '#FDF2F8',
+    pinkSoft: '#FCE7F3',       // Soft Pink Pastel Bento Tint
 
-    yellow: '#FBBF24',         // Sunny Geometric Accent
-    yellowDark: '#D97706',
-    yellowSoft: '#FEF9E7',
+    yellow: '#FBBF24',         // Tertiary Accent (Sunny Yellow)
+    yellowDark: '#F59E0B',
+    yellowSoft: '#FEF3C7',     // Soft Yellow Pastel Bento Tint
 
-    mint: '#34D399',           // Fresh Mint Accent
+    mint: '#34D399',           // Quaternary Accent (Fresh Mint / Emerald)
     mintDark: '#059669',
-    mintSoft: '#ECFDF5',
+    mintSoft: '#D1FAE5',       // Soft Mint Pastel Bento Tint
 
-    sky: '#38BDF8',
-    skySoft: '#F0F9FF',
+    sky: '#38BDF8',            // Bonus Geometric Accent (Sky Pop)
+    skySoft: '#E0F2FE',
 
-    coral: '#FB7185',
-    coralSoft: '#FFF1F2',
+    coral: '#FB7185',          // Alert / Destructive Pop Coral
+    coralSoft: '#FFE4E6',
 
-    // ── Semantic Aliases ───────────────────────────────────────────
-    paper: '#FFFDF8',
-    background: '#FFFDF8',
-    ink: '#1E293B',
-    surface: '#FFFFFF',
+    // ── Semantic & Backward-Compatible Aliases ─────────────────────
+    paper: '#FFFDF5',          // Warm Cream background
+    background: '#FFFDF5',
+    ink: '#1E293B',            // Slate 800
+    surface: '#FFFFFF',        // Crisp card background
     surfaceDark: '#1E293B',
-    surfaceBorder: '#1E293B',
+    surfaceBorder: '#1E293B',  // Chunky border color
     cardBg: '#FFFFFF',
     cardBorder: '#1E293B',
-    sandLine: '#1E293B',
+    sandLine: '#1E293B',       // Upgraded to crisp geometric border
 
-    postmark: '#8B5CF6',
+    postmark: '#8B5CF6',       // Hero CTA Violet
     primary: '#8B5CF6',
     primaryDark: '#7C3AED',
-    primaryLight: '#F3EFFE',
+    primaryLight: '#EDE9FE',
     secondary: '#F472B6',
-    secondaryLight: '#FDF2F8',
+    secondaryLight: '#FCE7F3',
     accent: '#FBBF24',
 
     sage: '#34D399',
     success: '#34D399',
     successText: '#065F46',
-    successLight: '#ECFDF5',
+    successLight: '#D1FAE5',
     warning: '#F59E0B',
-    warningLight: '#FEF9E7',
+    warningLight: '#FEF3C7',
     danger: '#F43F5E',
-    dangerLight: '#FFF1F2',
-    divider: '#EAE5DA',
+    dangerLight: '#FFE4E6',
+    divider: '#E2E8F0',
 
     textPrimary: '#1E293B',
     textSecondary: '#475569',
     textMuted: '#64748B',
-    textLight: '#FFFDF8',
+    textLight: '#FFFDF5',
 
     offlineBadge: '#065F46',
-    offlineBadgeBg: '#ECFDF5',
+    offlineBadgeBg: '#D1FAE5',
   },
 
   confetti: [
-    { bg: '#F3EFFE', accent: '#8B5CF6', badgeBg: '#8B5CF6', text: '#1E293B' },
-    { bg: '#FDF2F8', accent: '#F472B6', badgeBg: '#F472B6', text: '#1E293B' },
-    { bg: '#FEF9E7', accent: '#FBBF24', badgeBg: '#FBBF24', text: '#1E293B' },
-    { bg: '#ECFDF5', accent: '#34D399', badgeBg: '#34D399', text: '#1E293B' },
+    { bg: '#EDE9FE', accent: '#8B5CF6', badgeBg: '#8B5CF6', text: '#1E293B' },
+    { bg: '#FCE7F3', accent: '#F472B6', badgeBg: '#F472B6', text: '#1E293B' },
+    { bg: '#FEF3C7', accent: '#FBBF24', badgeBg: '#FBBF24', text: '#1E293B' },
+    { bg: '#D1FAE5', accent: '#34D399', badgeBg: '#34D399', text: '#1E293B' },
   ],
 
   typography: {
@@ -129,8 +121,8 @@ export const TravelTheme = {
   },
 
   borders: {
-    thick: 1.5,
-    heavy: 2,
+    thick: 2,
+    heavy: 2.5,
     color: '#1E293B',
   },
 
@@ -144,14 +136,19 @@ export const TravelTheme = {
     xxxl: 48,
   },
 
-  // Mobile-proportioned tactile geometric shadows (subtle 2-3px depth, never bulky web shadows)
   shadows: {
-    popSm: createTactileShadow(0, 2, '#1E293B', 2),
-    popMd: createTactileShadow(2, 3, '#1E293B', 3),
-    popLg: createTactileShadow(3, 4, '#1E293B', 4),
-    resting: createTactileShadow(2, 3, '#1E293B', 3),
-    raised: createTactileShadow(3, 4, '#1E293B', 4),
-    card: createTactileShadow(2, 3, '#1E293B', 3),
-    button: createTactileShadow(0, 3, '#1E293B', 3),
+    popSm: createPopShadow(2, 2, '#1E293B', 2),
+    popMd: createPopShadow(4, 4, '#1E293B', 4),
+    popLg: createPopShadow(6, 6, '#1E293B', 6),
+    popViolet: createPopShadow(5, 5, '#8B5CF6', 5),
+    popPink: createPopShadow(5, 5, '#F472B6', 5),
+    popYellow: createPopShadow(5, 5, '#FBBF24', 5),
+    popMint: createPopShadow(5, 5, '#34D399', 5),
+
+    // Standard aliases used across screens
+    resting: createPopShadow(4, 4, '#1E293B', 4),
+    raised: createPopShadow(6, 6, '#1E293B', 6),
+    card: createPopShadow(4, 4, '#1E293B', 4),
+    button: createPopShadow(3, 3, '#1E293B', 3),
   },
 };

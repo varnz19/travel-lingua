@@ -15,7 +15,7 @@ import { useRouter } from 'expo-router';
 import { ProfileContext } from '../context/ProfileContext';
 import { TravelTheme } from '../constants/TravelTheme';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { GeometricCanvas } from '../components/GeometricShapes';
+import { GeometricCanvas, StickerBadge, GeoDecorator } from '../components/GeometricShapes';
 import { HapticsManager } from '../utils/HapticsManager';
 import {
   Plane,
@@ -26,6 +26,7 @@ import {
   AlertCircle,
   ArrowRight,
   Globe,
+  Sparkles,
 } from 'lucide-react-native';
 
 const T = TravelTheme.colors;
@@ -106,25 +107,37 @@ export default function LoginScreen() {
         >
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <View style={styles.innerContainer}>
-              {/* ── Mobile App Brand Header ────────────────── */}
               <View style={styles.brandContainer}>
+                <GeoDecorator variant="auth" />
                 <View style={styles.logoTile}>
-                  <Plane size={26} color={T.slate} strokeWidth={2.4} />
+                  <Plane size={28} color={T.slate} strokeWidth={2.5} />
                 </View>
                 <Text style={styles.brandTitle}>Travel·Lingua</Text>
-                <Text style={styles.brandSub}>Smart travel translation & survival phrases</Text>
+                <View style={{ marginTop: 8 }}>
+                  <StickerBadge
+                    label="PRE-TRIP SURVIVAL • PASSPORT READY"
+                    bg={T.pink}
+                    textColor={T.slate}
+                    tilt={-2}
+                    icon={<Sparkles size={11} color={T.slate} strokeWidth={2.5} />}
+                  />
+                </View>
               </View>
 
-              {/* ── Clean White Geometric Login Card ───────── */}
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>Sign In</Text>
-                <Text style={styles.cardSubtitle}>
-                  Access your offline packs, translator & trip kit
-                </Text>
+                <View style={styles.cardTopAccent} />
+
+                <View style={styles.cardHeader}>
+                  <StickerBadge label="PASSENGER LOGIN" bg={T.mint} tilt={1.5} />
+                  <Text style={styles.cardTitle}>Welcome Back!</Text>
+                  <Text style={styles.cardSubtitle}>
+                    Sign in to unlock your destination phrases, voice translator & trip kit.
+                  </Text>
+                </View>
 
                 {!!errorMessage && (
                   <View style={styles.errorBanner}>
-                    <AlertCircle size={17} color={T.danger} strokeWidth={2.3} style={{ marginRight: 8 }} />
+                    <AlertCircle size={18} color={T.slate} strokeWidth={2.4} style={{ marginRight: 8 }} />
                     <Text style={styles.errorBannerText}>{errorMessage}</Text>
                   </View>
                 )}
@@ -133,11 +146,11 @@ export default function LoginScreen() {
                   <Text style={styles.label}>EMAIL OR USERNAME</Text>
                   <View style={styles.inputWrapper}>
                     <View style={[styles.iconChip, { backgroundColor: T.violetSoft }]}>
-                      <User size={15} color={T.slate} strokeWidth={2.3} />
+                      <User size={16} color={T.slate} strokeWidth={2.4} />
                     </View>
                     <TextInput
                       style={styles.input}
-                      placeholder="Email or username"
+                      placeholder="Enter your email or username"
                       value={usernameInput}
                       onChangeText={(text) => {
                         setUsernameInput(text);
@@ -152,15 +165,17 @@ export default function LoginScreen() {
                 <View style={styles.inputGroup}>
                   <View style={styles.labelRow}>
                     <Text style={styles.label}>PASSWORD</Text>
-                    <Text style={styles.passwordHint}>Min 8 chars</Text>
+                    <View style={styles.hintPill}>
+                      <Text style={styles.passwordHint}>8+ chars</Text>
+                    </View>
                   </View>
                   <View style={styles.inputWrapper}>
-                    <View style={[styles.iconChip, { backgroundColor: T.mintSoft }]}>
-                      <Lock size={15} color={T.slate} strokeWidth={2.3} />
+                    <View style={[styles.iconChip, { backgroundColor: T.yellowSoft }]}>
+                      <Lock size={16} color={T.slate} strokeWidth={2.4} />
                     </View>
                     <TextInput
                       style={[styles.input, { flex: 1 }]}
-                      placeholder="••••••••"
+                      placeholder="•••••••• (min 8 chars)"
                       value={passwordInput}
                       onChangeText={(text) => {
                         setPasswordInput(text);
@@ -175,38 +190,43 @@ export default function LoginScreen() {
                       style={styles.eyeIcon}
                     >
                       {showPassword ? (
-                        <EyeOff size={18} color={T.slateMuted} strokeWidth={2.1} />
+                        <EyeOff size={18} color={T.slate} strokeWidth={2.2} />
                       ) : (
-                        <Eye size={18} color={T.slateMuted} strokeWidth={2.1} />
+                        <Eye size={18} color={T.slate} strokeWidth={2.2} />
                       )}
                     </TouchableOpacity>
                   </View>
                 </View>
 
                 <AnimatedPressable style={styles.loginBtn} onPress={handleLogin}>
-                  <Text style={styles.loginBtnText}>Continue</Text>
-                  <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.6} />
+                  <Text style={styles.loginBtnText}>Log In to Flight Prep</Text>
+                  <View style={styles.btnArrowCircle}>
+                    <ArrowRight size={15} color={T.slate} strokeWidth={2.8} />
+                  </View>
                 </AnimatedPressable>
 
                 <View style={styles.dividerRow}>
                   <View style={styles.dividerLine} />
-                  <Text style={styles.dividerText}>or</Text>
+                  <View style={styles.dividerDot}>
+                    <Text style={styles.dividerText}>OR</Text>
+                  </View>
                   <View style={styles.dividerLine} />
                 </View>
 
                 <AnimatedPressable style={styles.googleBtn} onPress={handleGoogleLogin}>
-                  <View style={styles.googleDot}>
-                    <Globe size={15} color={T.slate} strokeWidth={2.3} />
-                  </View>
+                  <Globe size={18} color={T.slate} strokeWidth={2.4} style={{ marginRight: 8 }} />
                   <Text style={styles.googleBtnText}>Continue with Google</Text>
                 </AnimatedPressable>
-              </View>
 
-              <View style={styles.linkContainer}>
-                <Text style={styles.linkText}>New traveler? </Text>
-                <TouchableOpacity onPress={() => router.push('/signup')}>
-                  <Text style={styles.linkAction}>Create Account</Text>
-                </TouchableOpacity>
+                <View style={styles.linkContainer}>
+                  <Text style={styles.linkText}>New traveler? </Text>
+                  <TouchableOpacity
+                    style={styles.registerPill}
+                    onPress={() => router.push('/signup')}
+                  >
+                    <Text style={styles.linkAction}>Register Trip →</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
           </ScrollView>
@@ -224,112 +244,138 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingVertical: 24,
+    paddingVertical: 28,
   },
   innerContainer: {
     width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
     paddingHorizontal: 20,
   },
   brandContainer: {
     alignItems: 'center',
-    marginBottom: 22,
+    marginBottom: 24,
+    paddingVertical: 8,
+    position: 'relative',
   },
   logoTile: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    borderWidth: 1.5,
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: T.yellow,
-    marginBottom: 10,
-    ...TravelTheme.shadows.popSm,
+    marginBottom: 12,
+    transform: [{ rotate: '-3deg' }],
+    ...TravelTheme.shadows.popMd,
   },
   brandTitle: {
     fontFamily: 'Outfit_800ExtraBold',
-    fontSize: 26,
+    fontSize: 30,
     color: T.slate,
-    letterSpacing: -0.4,
-  },
-  brandSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13,
-    color: T.slateMuted,
-    marginTop: 3,
+    letterSpacing: -0.5,
   },
   card: {
     backgroundColor: T.white,
-    borderRadius: 24,
-    borderWidth: 1.5,
+    borderRadius: 26,
+    borderWidth: 2,
     borderColor: T.slate,
-    padding: 20,
-    ...TravelTheme.shadows.popMd,
+    padding: 24,
+    paddingTop: 28,
+    position: 'relative',
+    overflow: 'hidden',
+    ...TravelTheme.shadows.popLg,
+  },
+  cardTopAccent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 8,
+    backgroundColor: T.violet,
+    borderBottomWidth: 2,
+    borderBottomColor: T.slate,
+  },
+  cardHeader: {
+    marginBottom: 20,
   },
   cardTitle: {
-    fontFamily: 'Outfit_700Bold',
-    fontSize: 22,
+    fontFamily: 'Outfit_800ExtraBold',
+    fontSize: 26,
     color: T.slate,
-    marginBottom: 3,
+    marginTop: 10,
+    marginBottom: 4,
   },
   cardSubtitle: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13,
-    color: T.slateMuted,
-    marginBottom: 18,
+    fontSize: 13.5,
+    color: T.slateSubtle,
+    lineHeight: 19,
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.coralSoft,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
-    borderRadius: 14,
-    padding: 11,
-    marginBottom: 14,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 16,
+    ...TravelTheme.shadows.popSm,
   },
   errorBannerText: {
     color: T.slate,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12.5,
     flex: 1,
   },
   inputGroup: {
-    marginBottom: 14,
+    marginBottom: 16,
   },
   labelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 6,
   },
   label: {
-    fontFamily: 'Outfit_700Bold',
-    fontSize: 11,
+    fontFamily: 'Outfit_800ExtraBold',
+    fontSize: 11.5,
     color: T.slate,
-    letterSpacing: 0.7,
+    letterSpacing: 0.9,
     marginBottom: 6,
   },
+  hintPill: {
+    backgroundColor: T.yellowSoft,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginBottom: 4,
+  },
   passwordHint: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11,
-    color: T.slateMuted,
-    marginBottom: 6,
+    fontFamily: 'Outfit_700Bold',
+    fontSize: 10,
+    color: T.slate,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.cream,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
     borderRadius: 16,
     paddingHorizontal: 10,
-    height: 50,
+    height: 52,
   },
   iconChip: {
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     borderRadius: 10,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
@@ -337,7 +383,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: 46,
+    height: 48,
     fontSize: 14,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slate,
@@ -348,78 +394,99 @@ const styles = StyleSheet.create({
   loginBtn: {
     backgroundColor: T.violet,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
-    height: 50,
+    height: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
-    gap: 8,
-    ...TravelTheme.shadows.button,
+    marginTop: 8,
+    marginBottom: 18,
+    paddingHorizontal: 20,
+    ...TravelTheme.shadows.popMd,
   },
   loginBtnText: {
     color: '#FFFFFF',
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
+    marginRight: 10,
+    letterSpacing: 0.3,
+  },
+  btnArrowCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: T.yellow,
+    borderWidth: 2,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 16,
+    marginBottom: 18,
   },
   dividerLine: {
     flex: 1,
-    height: 1,
+    height: 2,
     backgroundColor: T.slateLine,
   },
-  dividerText: {
-    marginHorizontal: 12,
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateMuted,
-  },
-  googleBtn: {
-    backgroundColor: T.white,
+  dividerDot: {
+    marginHorizontal: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: T.slateSoft,
     borderWidth: 1.5,
     borderColor: T.slate,
+  },
+  dividerText: {
+    fontSize: 10,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+    letterSpacing: 0.8,
+  },
+  googleBtn: {
+    backgroundColor: T.yellow,
+    borderWidth: 2,
+    borderColor: T.slate,
     borderRadius: 999,
-    height: 48,
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    ...TravelTheme.shadows.popSm,
-  },
-  googleDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: T.yellowSoft,
-    borderWidth: 1,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 18,
+    ...TravelTheme.shadows.button,
   },
   googleBtnText: {
     color: T.slate,
-    fontSize: 14,
+    fontSize: 14.5,
     fontFamily: 'Outfit_700Bold',
   },
   linkContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 20,
+    marginTop: 4,
+    gap: 6,
   },
   linkText: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
   },
+  registerPill: {
+    backgroundColor: T.pinkSoft,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
   linkAction: {
-    fontSize: 13.5,
-    fontFamily: 'Outfit_700Bold',
-    color: T.violetDark,
+    fontSize: 12.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
   },
 });
