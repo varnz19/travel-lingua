@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
-import { View, Platform, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { ProfileProvider } from '../context/ProfileContext';
 import * as SplashScreen from 'expo-splash-screen';
 import {
@@ -31,12 +31,15 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { TravelTheme } from '../constants/TravelTheme';
+import { useDeviceMedia } from '../utils/deviceMedia';
 
 SplashScreen.preventAutoHideAsync();
 
 const T = TravelTheme.colors;
 
 export default function RootLayout() {
+  const deviceMedia = useDeviceMedia();
+
   const [fontsLoaded, fontError] = useFonts({
     Outfit_500Medium,
     Outfit_600SemiBold,
@@ -71,15 +74,14 @@ export default function RootLayout() {
   return (
     <ProfileProvider>
       <View style={styles.root}>
-        {Platform.OS === 'web' && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <View style={styles.webCircleViolet} />
-            <View style={styles.webDiamondYellow} />
-            <View style={styles.webPillPink} />
-            <View style={styles.webCircleMint} />
-          </View>
-        )}
-        <View style={styles.mobileFrame}>
+        <View
+          style={[
+            styles.deviceContainer,
+            {
+              maxWidth: deviceMedia.containerMaxWidth,
+            },
+          ]}
+        >
           <Stack screenOptions={{ headerShown: false }} />
         </View>
       </View>
@@ -90,80 +92,12 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: T.cream,
-    ...(Platform.OS === 'web'
-      ? ({
-          backgroundImage: 'radial-gradient(#CBD5E1 1.5px, transparent 1.5px)',
-          backgroundSize: '24px 24px',
-          paddingVertical: 12,
-        } as any)
-      : {}),
+    backgroundColor: T.white,
   },
-  mobileFrame: {
+  deviceContainer: {
     flex: 1,
     width: '100%',
-    maxWidth: 480,
     alignSelf: 'center',
-    backgroundColor: T.cream,
-    ...Platform.select({
-      web: {
-        borderRadius: 28,
-        borderWidth: 2.5,
-        borderColor: T.slate,
-        boxShadow: '8px 8px 0px 0px #1E293B' as any,
-        height: '100%' as any,
-        overflow: 'hidden',
-      },
-    }),
-  },
-  webCircleViolet: {
-    position: 'absolute',
-    top: 48,
-    left: '8%',
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: T.violetSoft,
-    borderWidth: 2.5,
-    borderColor: T.slate,
-    ...(Platform.OS === 'web' ? ({ boxShadow: '4px 4px 0px 0px #1E293B' } as any) : {}),
-  },
-  webDiamondYellow: {
-    position: 'absolute',
-    bottom: 84,
-    left: '12%',
-    width: 64,
-    height: 64,
-    borderRadius: 14,
-    backgroundColor: T.yellow,
-    borderWidth: 2.5,
-    borderColor: T.slate,
-    transform: [{ rotate: '20deg' }],
-    ...(Platform.OS === 'web' ? ({ boxShadow: '4px 4px 0px 0px #1E293B' } as any) : {}),
-  },
-  webPillPink: {
-    position: 'absolute',
-    top: 110,
-    right: '9%',
-    width: 110,
-    height: 44,
-    borderRadius: 999,
-    backgroundColor: T.pink,
-    borderWidth: 2.5,
-    borderColor: T.slate,
-    transform: [{ rotate: '-14deg' }],
-    ...(Platform.OS === 'web' ? ({ boxShadow: '4px 4px 0px 0px #1E293B' } as any) : {}),
-  },
-  webCircleMint: {
-    position: 'absolute',
-    bottom: 64,
-    right: '10%',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: T.mint,
-    borderWidth: 2.5,
-    borderColor: T.slate,
-    ...(Platform.OS === 'web' ? ({ boxShadow: '4px 4px 0px 0px #1E293B' } as any) : {}),
+    backgroundColor: T.white,
   },
 });

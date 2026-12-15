@@ -270,12 +270,53 @@ export const ProfileProvider = ({ children }) => {
     });
   };
 
-  const completeLesson = (categoryKey) => {
+  const completeLesson = (categoryKey, xpAwarded = 50, practicedIds = []) => {
+    const currentPracticed = { ...(state.practicedPhrases || {}) };
+    if (Array.isArray(practicedIds)) {
+      practicedIds.forEach((pid) => {
+        const existing = currentPracticed[pid] || { attempts: 0, lastScore: 0 };
+        currentPracticed[pid] = {
+          attempts: existing.attempts + 1,
+          lastScore: Math.max(existing.lastScore || 0, 90),
+        };
+      });
+    }
+
+    const totalMastered = Object.keys(currentPracticed).length;
+    const todayIdx = (new Date().getDay() + 6) % 7; // Monday = 0 .. Sunday = 6
+    const nextWeekly = Array.isArray(state.weeklyStreak)
+      ? state.weeklyStreak.map((v, i) => (i === todayIdx ? true : v))
+      : [true, false, false, false, false, false, false];
+    const nextStreak = Math.max(state.streak || 0, nextWeekly.filter(Boolean).length, 1);
+
+    const nextGoals = (state.dailyGoals || []).map((g) => {
+      if (g.type === 'phrases') {
+        const nextCurrent = Math.min(g.target || 5, (g.current || 0) + Math.max(1, practicedIds.length));
+        return { ...g, current: nextCurrent, completed: nextCurrent >= (g.target || 5) };
+      }
+      if (g.type === 'flashcards') {
+        return { ...g, completed: true };
+      }
+      return g;
+    });
+
     const newState = {
       ...state,
-      lessonsCompleted: state.lessonsCompleted + 1,
-      xp: state.xp + 50,
-      coins: state.coins + 10
+      practicedPhrases: currentPracticed,
+      lessonsCompleted: (state.lessonsCompleted || 0) + 1,
+      flashcardsLearned: (state.flashcardsLearned || 0) + Math.max(1, practicedIds.length),
+      xp: (state.xp || 0) + xpAwarded,
+      level: Math.max(1, Math.floor(((state.xp || 0) + xpAwarded) / 150) + 1),
+      coins: (state.coins || 0) + 10,
+      streak: nextStreak,
+      weeklyStreak: nextWeekly,
+      dailyGoals: nextGoals,
+      achievements: (state.achievements || []).map((ach) => {
+        if (ach.id === 'ach1' && totalMastered > 0) {
+          return { ...ach, unlocked: true, progress: 100 };
+        }
+        return ach;
+      }),
     };
     saveState(newState);
   };

@@ -1,9 +1,10 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Home, BookOpen, Languages, User } from 'lucide-react-native';
+import { Compass, GraduationCap, Languages, User } from 'lucide-react-native';
 import { Platform, StyleSheet, TouchableOpacity, View, Text } from 'react-native';
 import { TravelTheme } from '../../constants/TravelTheme';
 import { HapticsManager } from '../../utils/HapticsManager';
+import { useDeviceMedia } from '../../utils/deviceMedia';
 
 const T = TravelTheme.colors;
 
@@ -12,39 +13,50 @@ const PRIMARY_TABS = [
     name: 'index',
     label: 'Home',
     accentBg: T.yellow,
-    icon: (props: any) => <Home {...props} />,
+    lightIcon: false,
+    icon: (props: any) => <Compass {...props} />,
   },
   {
     name: 'survival',
     label: 'Learn',
     accentBg: T.mint,
-    icon: (props: any) => <BookOpen {...props} />,
+    lightIcon: false,
+    icon: (props: any) => <GraduationCap {...props} />,
   },
   {
     name: 'practice',
     label: 'Translate',
     accentBg: T.violet,
-    activeLightIcon: true,
+    lightIcon: true,
     icon: (props: any) => <Languages {...props} />,
   },
   {
     name: 'profile',
     label: 'Profile',
     accentBg: T.pink,
+    lightIcon: false,
     icon: (props: any) => <User {...props} />,
   },
 ];
 
-function PlayfulGeometricTabBar({ state, navigation }: any) {
+function PlayfulGeometricDock({ state, navigation }: any) {
   const currentRouteName = state.routes[state.index]?.name;
+  const deviceMedia = useDeviceMedia();
 
   return (
-    <View style={styles.wrapper}>
-      <View style={styles.bar}>
+    <View style={styles.wrapper} pointerEvents="box-none">
+      <View
+        style={[
+          styles.bar,
+          {
+            maxWidth: deviceMedia.tabBarMaxWidth,
+          },
+        ]}
+      >
         {PRIMARY_TABS.map((tab) => {
           const isFocused = currentRouteName === tab.name;
           const iconColor = isFocused
-            ? tab.activeLightIcon
+            ? tab.lightIcon
               ? '#FFFFFF'
               : T.slate
             : T.slateMuted;
@@ -77,7 +89,7 @@ function PlayfulGeometricTabBar({ state, navigation }: any) {
                 {tab.icon({
                   size: 19,
                   color: iconColor,
-                  strokeWidth: isFocused ? 2.6 : 2.1,
+                  strokeWidth: isFocused ? 2.5 : 2.1,
                 })}
               </View>
               <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
@@ -94,7 +106,7 @@ function PlayfulGeometricTabBar({ state, navigation }: any) {
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <PlayfulGeometricTabBar {...props} />}
+      tabBar={(props) => <PlayfulGeometricDock {...props} />}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
@@ -112,8 +124,10 @@ const styles = StyleSheet.create({
     bottom: Platform.OS === 'ios' ? 20 : 14,
     left: 16,
     right: 16,
+    alignItems: 'center',
   },
   bar: {
+    width: '100%',
     flexDirection: 'row',
     backgroundColor: T.white,
     borderRadius: 999,
@@ -123,7 +137,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderColor: T.slate,
     borderWidth: 2,
-    ...TravelTheme.shadows.popLg,
+    ...TravelTheme.shadows.popMd,
   },
   tab: {
     flex: 1,
@@ -132,8 +146,8 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   iconPill: {
-    width: 44,
-    height: 34,
+    width: 46,
+    height: 33,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
@@ -142,7 +156,7 @@ const styles = StyleSheet.create({
   },
   iconPillActive: {
     borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
   tabLabel: {
     fontSize: 10.5,

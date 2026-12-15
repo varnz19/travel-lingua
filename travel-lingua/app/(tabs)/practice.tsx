@@ -1,49 +1,53 @@
-import React, { useContext, useState, useRef, useEffect } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
-  StyleSheet,
-  Text,
-  View,
-  SafeAreaView,
-  ScrollView,
-  TextInput,
-  TouchableOpacity,
-  Platform,
   ActivityIndicator,
-  Animated,
   Alert,
+  Animated,
   Image,
   Modal,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import {
+  ArrowRightLeft,
+  Bookmark,
+  Camera,
+  Check,
+  ChevronDown,
+  Copy,
+  ImageIcon,
+  Mic,
+  RefreshCw,
+  Trash2,
+  Upload,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
 import { ProfileContext } from '../../context/ProfileContext';
 import { TravelTheme } from '../../constants/TravelTheme';
 import { translatorService } from '../../services/translatorService';
-import { ocrService, OCRResult } from '../../services/ocrService';
+import { ocrService, OCRImageMeta, OCRResult } from '../../services/ocrService';
 import { ttsService } from '../../services/ttsService';
 import { sttService } from '../../services/sttService';
 import { scorePronunciationAccuracy } from '../../services/pronunciationScorer';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { GeometricCanvas, StickerBadge } from '../../components/GeometricShapes';
-import { HapticsManager } from '../../utils/HapticsManager';
 import {
-  Mic,
-  Volume2,
-  VolumeX,
-  Bookmark,
-  Copy,
-  ArrowRightLeft,
-  Sparkles,
-  Trash2,
-  Camera,
-  ImageIcon,
-  Wifi,
-  WifiOff,
-  X,
-  ChevronDown,
-  Check,
-  Globe,
-} from 'lucide-react-native';
-import * as Clipboard from 'expo-clipboard';
-import * as ImagePicker from 'expo-image-picker';
+  GeometricBadgeTile,
+  GeometricCanvas,
+  StickerBadge,
+} from '../../components/GeometricShapes';
+import { HapticsManager } from '../../utils/HapticsManager';
+import { pickWebMediaFile, useDeviceMedia } from '../../utils/deviceMedia';
 
 const T = TravelTheme.colors;
 
@@ -66,17 +70,15 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
 ];
 
 const QUICK_PAIRS = [
-  { src: 'ja', tgt: 'en', label: '🇯🇵 日本語 ⇄ 🇺🇸 EN' },
-  { src: 'en', tgt: 'ja', label: '🇺🇸 EN ⇄ 🇯🇵 日本語' },
-  { src: 'en', tgt: 'es', label: '🇺🇸 EN ⇄ 🇪🇸 ES' },
-  { src: 'en', tgt: 'fr', label: '🇺🇸 EN ⇄ 🇫🇷 FR' },
-  { src: 'en', tgt: 'de', label: '🇺🇸 EN ⇄ 🇩🇪 DE' },
-  { src: 'en', tgt: 'it', label: '🇺🇸 EN ⇄ 🇮🇹 IT' },
-  { src: 'en', tgt: 'ko', label: '🇺🇸 EN ⇄ 🇰🇷 KO' },
-  { src: 'en', tgt: 'zh', label: '🇺🇸 EN ⇄ 🇨🇳 ZH' },
+  { src: 'ja', tgt: 'en', label: '🇯🇵 JP → 🇺🇸 EN' },
+  { src: 'en', tgt: 'ja', label: '🇺🇸 EN → 🇯🇵 JP' },
+  { src: 'en', tgt: 'es', label: '🇺🇸 EN → 🇪🇸 ES' },
+  { src: 'en', tgt: 'fr', label: '🇺🇸 EN → 🇫🇷 FR' },
+  { src: 'en', tgt: 'ko', label: '🇺🇸 EN → 🇰🇷 KO' },
 ];
 
 export default function TranslateScreen() {
+  const params = useLocalSearchParams<{ mode?: string }>();
   const {
     addSavedPhrase,
     savedPhrases = [],
@@ -84,11 +86,21 @@ export default function TranslateScreen() {
     recordPracticeResult,
   } = useContext(ProfileContext);
 
-  const [activeSegment, setActiveSegment] = useState<'text' | 'camera' | 'saved'>('text');
+  const [activeSegment, setActiveSegment] = useState<'text' | 'camera' | 'saved'>(
+    params.mode === 'camera' ? 'camera' : 'text'
+  );
+
+  useEffect(() => {
+    if (params.mode === 'camera') {
+      setActiveSegment('camera');
+    }
+  }, [params.mode]);
 
   const [sourceLang, setSourceLang] = useState<string>('ja');
   const [targetLang, setTargetLang] = useState<string>('en');
-  const [langPickerModal, setLangPickerModal] = useState<'source' | 'target' | null>(null);
+  const [langPickerModal, setLangPickerModal] = useState<'source' | 'target' | null>(
+    null
+  );
 
   const [inputText, setInputText] = useState('');
   const [translatedText, setTranslatedText] = useState('');
@@ -97,14 +109,8 @@ export default function TranslateScreen() {
   const [isSaved, setIsSaved] = useState(false);
 
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const [speechRate, setSpeechRate] = useState<number>(0.85);
-
+  const [speechRate, setSpeechRate] = useState<number>(0.88);
   const [isDictating, setIsDictating] = useState(false);
-
-  const toggleSpeechRate = () => {
-    HapticsManager.light();
-    setSpeechRate((prev) => (prev === 0.85 ? 1.0 : prev === 1.0 ? 0.75 : 0.85));
-  };
 
   const [isPracticing, setIsPracticing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -116,13 +122,25 @@ export default function TranslateScreen() {
   const [ocrResult, setOcrResult] = useState<OCRResult | null>(null);
   const [ocrLoading, setOcrLoading] = useState(false);
 
+  const deviceMedia = useDeviceMedia();
+  const [webcamModalVisible, setWebcamModalVisible] = useState(false);
+  const [webcamFacing, setWebcamFacing] = useState<'environment' | 'user'>('environment');
+  const [webcamError, setWebcamError] = useState<string | null>(null);
+  const webcamVideoRef = useRef<any>(null);
+  const webcamStreamRef = useRef<MediaStream | null>(null);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const scoreAnim = useRef(new Animated.Value(0)).current;
   const [displayScore, setDisplayScore] = useState(0);
   const resultFadeAnim = useRef(new Animated.Value(0)).current;
   const ocrFadeAnim = useRef(new Animated.Value(0)).current;
-
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const toggleSpeechRate = () => {
+    HapticsManager.light();
+    setSpeechRate((prev) => (prev === 0.88 ? 1.0 : prev === 1.0 ? 0.72 : 0.88));
+  };
 
   const getLangObj = (code: string): LanguageOption => {
     return (
@@ -136,7 +154,7 @@ export default function TranslateScreen() {
   };
 
   const swapLanguageDirection = () => {
-    HapticsManager.medium();
+    HapticsManager.light();
     const prevSource = sourceLang;
     const prevTarget = targetLang;
     setSourceLang(prevTarget);
@@ -150,7 +168,7 @@ export default function TranslateScreen() {
       const pulseLoop = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
-            toValue: 1.12,
+            toValue: 1.08,
             duration: 450,
             useNativeDriver: true,
           }),
@@ -182,7 +200,7 @@ export default function TranslateScreen() {
         resultFadeAnim.setValue(0);
         Animated.timing(resultFadeAnim, {
           toValue: 1,
-          duration: 250,
+          duration: 220,
           useNativeDriver: true,
         }).start();
       } catch (_e) {}
@@ -203,7 +221,7 @@ export default function TranslateScreen() {
 
     Animated.timing(scoreAnim, {
       toValue: targetScore,
-      duration: 1000,
+      duration: 800,
       useNativeDriver: false,
     }).start(() => {
       scoreAnim.removeListener(listenerId);
@@ -224,12 +242,12 @@ export default function TranslateScreen() {
       resultFadeAnim.setValue(0);
       Animated.timing(resultFadeAnim, {
         toValue: 1,
-        duration: 250,
+        duration: 220,
         useNativeDriver: true,
       }).start();
     } catch (_e) {
       setTranslatedText(`[${targetLang.toUpperCase()}] ${inputText}`);
-      setPronunciation(`Phonetics for: ${inputText}`);
+      setPronunciation('');
       resultFadeAnim.setValue(1);
     } finally {
       setLoading(false);
@@ -246,7 +264,7 @@ export default function TranslateScreen() {
 
     if (!text || !text.trim()) return;
 
-    HapticsManager.medium();
+    HapticsManager.light();
     setIsPlayingAudio(true);
 
     await ttsService.speak(text, {
@@ -336,7 +354,7 @@ export default function TranslateScreen() {
       onError: () => {
         setIsRecording(false);
         setAccuracyScore(0);
-        setPracticeFeedback('No speech detected. Please speak clearly into the mic.');
+        setPracticeFeedback('No speech detected. Speak clearly into your microphone.');
         setLastSpokenText('');
         animateScoreReveal(0);
       },
@@ -346,45 +364,216 @@ export default function TranslateScreen() {
     });
   };
 
-  const handleTakePhoto = async () => {
-    HapticsManager.medium();
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission Needed', 'Camera access is required.');
+  const stopWebcamStream = () => {
+    if (webcamStreamRef.current) {
+      webcamStreamRef.current.getTracks().forEach((track) => track.stop());
+      webcamStreamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!webcamModalVisible || Platform.OS !== 'web') {
+      stopWebcamStream();
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 0.8 });
+
+    let cancelled = false;
+    const startWebcam = async () => {
+      setWebcamError(null);
+      stopWebcamStream();
+      try {
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: webcamFacing },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          });
+        } catch (_e) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        }
+
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        webcamStreamRef.current = stream;
+        if (webcamVideoRef.current) {
+          webcamVideoRef.current.srcObject = stream;
+          webcamVideoRef.current.play?.().catch(() => {});
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setWebcamError(
+            err?.message || 'Camera access denied. You can upload an image file instead.'
+          );
+        }
+      }
+    };
+
+    startWebcam();
+    return () => {
+      cancelled = true;
+      stopWebcamStream();
+    };
+  }, [webcamModalVisible, webcamFacing]);
+
+  const handleCaptureWebcamFrame = () => {
+    if (Platform.OS !== 'web' || !webcamVideoRef.current) return;
+    const videoEl = webcamVideoRef.current as HTMLVideoElement;
+    const width = videoEl.videoWidth || 1280;
+    const height = videoEl.videoHeight || 720;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(videoEl, 0, 0, width, height);
+
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const objectUrl = URL.createObjectURL(blob);
+        stopWebcamStream();
+        setWebcamModalVisible(false);
+        processOCRImage(objectUrl, {
+          mimeType: 'image/jpeg',
+          fileName: 'webcam_scan.jpg',
+          file: blob,
+        });
+      },
+      'image/jpeg',
+      0.9
+    );
+  };
+
+  const handleUploadAudioFile = async () => {
+    if (Platform.OS !== 'web') return;
+    HapticsManager.light();
+    const picked = await pickWebMediaFile({
+      accept: deviceMedia.acceptedAudioMime,
+    });
+    if (!picked) return;
+
+    setUploadingAudio(true);
+    try {
+      const res = await sttService.transcribeAudioFile(
+        picked.file,
+        sourceLang,
+        picked.file.name
+      );
+      if (res?.text) {
+        setInputText(res.text);
+        HapticsManager.success();
+      } else {
+        Alert.alert('No Speech Detected', 'Could not detect clear speech in this audio clip.');
+      }
+    } catch (e: any) {
+      Alert.alert('Audio Upload Failed', e?.message || 'Could not transcribe audio file.');
+    } finally {
+      setUploadingAudio(false);
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    HapticsManager.medium();
+
+    if (Platform.OS === 'web' && deviceMedia.usesHtmlCaptureInput) {
+      const picked = await pickWebMediaFile({
+        accept: deviceMedia.acceptedImageMime,
+        capture: 'environment',
+      });
+      if (picked) {
+        processOCRImage(picked.objectUrl, {
+          mimeType: picked.file.type,
+          fileName: picked.file.name,
+          file: picked.file,
+        });
+      }
+      return;
+    }
+
+    if (Platform.OS === 'web' && deviceMedia.usesWebcamModal) {
+      setWebcamModalVisible(true);
+      return;
+    }
+
+    if (Platform.OS === 'web') {
+      await handlePickFromLibrary();
+      return;
+    }
+
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Needed', 'Camera access is required on this device.');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 0.85,
+    });
     if (!result.canceled && result.assets?.[0]) {
-      processOCRImage(result.assets[0].uri);
+      const asset = result.assets[0];
+      processOCRImage(asset.uri, {
+        mimeType: asset.mimeType,
+        fileName: asset.fileName,
+      });
     }
   };
 
   const handlePickFromLibrary = async () => {
     HapticsManager.medium();
+
+    if (Platform.OS === 'web') {
+      const picked = await pickWebMediaFile({
+        accept: deviceMedia.acceptedImageMime,
+      });
+      if (picked) {
+        processOCRImage(picked.objectUrl, {
+          mimeType: picked.file.type,
+          fileName: picked.file.name,
+          file: picked.file,
+        });
+      }
+      return;
+    }
+
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission Needed', 'Photo library access is required.');
+      Alert.alert('Permission Needed', 'Photo library access is required on this device.');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
       allowsEditing: true,
-      quality: 0.8,
+      quality: 0.85,
     });
     if (!result.canceled && result.assets?.[0]) {
-      processOCRImage(result.assets[0].uri);
+      const asset = result.assets[0];
+      processOCRImage(asset.uri, {
+        mimeType: asset.mimeType,
+        fileName: asset.fileName,
+      });
     }
   };
 
-  const processOCRImage = async (uri: string) => {
+  const processOCRImage = async (uri: string, meta?: OCRImageMeta) => {
     setOcrImageUri(uri);
     setOcrLoading(true);
     setOcrResult(null);
 
     ocrFadeAnim.setValue(0);
-    Animated.timing(ocrFadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+    Animated.timing(ocrFadeAnim, {
+      toValue: 1,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
 
     try {
-      const result = await ocrService.extractTextFromImage(uri);
+      const result = await ocrService.extractTextFromImage(uri, meta);
       setOcrResult(result);
       HapticsManager.success();
       setInputText(result.extractedText);
@@ -407,18 +596,18 @@ export default function TranslateScreen() {
           resultFadeAnim.setValue(0);
           Animated.timing(resultFadeAnim, {
             toValue: 1,
-            duration: 250,
+            duration: 220,
             useNativeDriver: true,
           }).start();
         }
       } catch (_e) {
-        setTranslatedText(`[Translation] ${result.extractedText}`);
+        setTranslatedText(result.extractedText);
         resultFadeAnim.setValue(1);
       } finally {
         setLoading(false);
       }
     } catch (e: any) {
-      Alert.alert('OCR Failed', e?.message || 'Could not extract text. Try a clearer photo.');
+      Alert.alert('Scan Failed', e?.message || 'Could not extract readable text.');
     } finally {
       setOcrLoading(false);
     }
@@ -435,38 +624,36 @@ export default function TranslateScreen() {
       <GeometricCanvas>
         <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
-            <StickerBadge
-              label="REAL-TIME AI STUDIO"
-              bg={T.violetSoft}
-              tilt={-1.5}
-              icon={<Sparkles size={11} color={T.slate} strokeWidth={2.5} />}
-            />
-            <Text style={styles.headerTitle}>Live Translator</Text>
+            <Text style={styles.headerTitle}>Translate</Text>
             <Text style={styles.headerSub}>
-              Multi-language voice, text & camera menu OCR
+              Live voice, text & sign camera lens
             </Text>
           </View>
 
-          <View style={styles.segmentContainer}>
-            {[
-              { id: 'text', label: 'Voice & Text', bg: T.yellow },
-              { id: 'camera', label: 'Sign Scanner', bg: T.pink },
-              { id: 'saved', label: `Saved (${savedPhrases.length})`, bg: T.mint },
-            ].map((seg) => {
+          <View style={styles.segmentedTrack}>
+            {(
+              [
+                { id: 'text', label: 'Text & Voice', bg: T.yellow },
+                { id: 'camera', label: 'Sign Lens', bg: T.pink },
+                { id: 'saved', label: `Saved (${savedPhrases.length})`, bg: T.mint },
+              ] as const
+            ).map((seg) => {
               const active = activeSegment === seg.id;
               return (
                 <TouchableOpacity
                   key={seg.id}
                   style={[
-                    styles.segmentBtn,
-                    active && [styles.segmentBtnActive, { backgroundColor: seg.bg }],
+                    styles.segmentItem,
+                    active && [styles.segmentItemActive, { backgroundColor: seg.bg }],
                   ]}
                   onPress={() => {
                     HapticsManager.light();
-                    setActiveSegment(seg.id as any);
+                    setActiveSegment(seg.id);
                   }}
                 >
-                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  <Text
+                    style={[styles.segmentLabel, active && styles.segmentLabelActive]}
+                  >
                     {seg.label}
                   </Text>
                 </TouchableOpacity>
@@ -474,20 +661,21 @@ export default function TranslateScreen() {
             })}
           </View>
 
+          {/* ── TEXT & VOICE TRANSLATOR ── */}
           {activeSegment === 'text' && (
             <View>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.quickPairsScroll}
-                style={styles.quickPairsWrapper}
+                style={{ marginBottom: 14 }}
               >
                 {QUICK_PAIRS.map((pair, idx) => {
                   const isActive = sourceLang === pair.src && targetLang === pair.tgt;
                   return (
                     <TouchableOpacity
                       key={idx}
-                      style={[styles.quickPairChip, isActive && styles.quickPairChipActive]}
+                      style={[styles.quickChip, isActive && styles.quickChipActive]}
                       onPress={() => {
                         HapticsManager.light();
                         setSourceLang(pair.src);
@@ -495,7 +683,10 @@ export default function TranslateScreen() {
                       }}
                     >
                       <Text
-                        style={[styles.quickPairText, isActive && styles.quickPairTextActive]}
+                        style={[
+                          styles.quickChipText,
+                          isActive && styles.quickChipTextActive,
+                        ]}
                       >
                         {pair.label}
                       </Text>
@@ -504,7 +695,7 @@ export default function TranslateScreen() {
                 })}
               </ScrollView>
 
-              <View style={styles.langSelectorRow}>
+              <View style={styles.langRow}>
                 <TouchableOpacity
                   style={[styles.langPill, { backgroundColor: T.violetSoft }]}
                   onPress={() => {
@@ -513,16 +704,15 @@ export default function TranslateScreen() {
                   }}
                 >
                   <Text style={styles.langFlag}>{getLangObj(sourceLang).flag}</Text>
-                  <Text style={styles.langNameText} numberOfLines={1}>
+                  <Text style={styles.langName} numberOfLines={1}>
                     {getLangObj(sourceLang).name}
                   </Text>
                   <ChevronDown size={14} color={T.slate} strokeWidth={2.5} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={styles.swapBtnCircle}
+                  style={styles.swapCircle}
                   onPress={swapLanguageDirection}
-                  activeOpacity={0.75}
                 >
                   <ArrowRightLeft size={15} color={T.slate} strokeWidth={2.6} />
                 </TouchableOpacity>
@@ -535,122 +725,146 @@ export default function TranslateScreen() {
                   }}
                 >
                   <Text style={styles.langFlag}>{getLangObj(targetLang).flag}</Text>
-                  <Text style={styles.langNameText} numberOfLines={1}>
+                  <Text style={styles.langName} numberOfLines={1}>
                     {getLangObj(targetLang).name}
                   </Text>
                   <ChevronDown size={14} color={T.slate} strokeWidth={2.5} />
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.inputCard}>
-                <View style={styles.inputCardStrip} />
+              <View style={styles.editorCard}>
                 <TextInput
                   style={styles.textInput}
                   placeholder={
                     isDictating
-                      ? `🎙️ Listening... Speak now in ${getLangObj(sourceLang).name}...`
+                      ? `Listening in ${getLangObj(sourceLang).name}...`
                       : sourceLang === 'ja'
-                      ? 'Enter Japanese text or romaji (e.g. すみません, Konnichiwa, Eki wa doko desu ka?)...'
-                      : `Enter ${getLangObj(sourceLang).name} text...`
+                      ? 'Type Japanese or romaji (e.g. すみません, Eki wa doko desu ka)...'
+                      : `Type ${getLangObj(sourceLang).name} text...`
                   }
                   placeholderTextColor={isDictating ? T.violetDark : T.slateMuted}
                   value={inputText}
                   onChangeText={setInputText}
                   multiline
                 />
-                <View style={styles.inputActionRow}>
-                  {inputText.trim() ? (
+
+                {inputText.length > 0 && (
+                  <TouchableOpacity
+                    style={styles.clearInputBtn}
+                    onPress={() => {
+                      setInputText('');
+                      setTranslatedText('');
+                      setPronunciation('');
+                    }}
+                  >
+                    <X size={14} color={T.slate} strokeWidth={2.5} />
+                  </TouchableOpacity>
+                )}
+
+                <View style={styles.editorToolbar}>
+                  <View style={styles.toolbarLeft}>
+                    {inputText.trim() ? (
+                      <TouchableOpacity
+                        style={[styles.toolCircleBtn, { backgroundColor: T.yellow }]}
+                        onPress={() => handleToggleSpeak(inputText, sourceLang)}
+                      >
+                        <Volume2 size={16} color={T.slate} strokeWidth={2.5} />
+                      </TouchableOpacity>
+                    ) : null}
+
                     <TouchableOpacity
-                      style={styles.inputSpeakerBtn}
-                      onPress={() => handleToggleSpeak(inputText, sourceLang)}
+                      style={[
+                        styles.toolCircleBtn,
+                        { backgroundColor: isDictating ? T.pink : T.pinkSoft },
+                      ]}
+                      onPress={handleToggleDictation}
                     >
-                      <Volume2 size={17} color={T.slate} strokeWidth={2.5} />
+                      <Mic size={16} color={T.slate} strokeWidth={2.5} />
                     </TouchableOpacity>
-                  ) : null}
+
+                    {Platform.OS === 'web' && (
+                      <TouchableOpacity
+                        style={[styles.toolCircleBtn, { backgroundColor: T.mintSoft }]}
+                        onPress={handleUploadAudioFile}
+                        disabled={uploadingAudio}
+                      >
+                        {uploadingAudio ? (
+                          <ActivityIndicator size="small" color={T.slate} />
+                        ) : (
+                          <Upload size={15} color={T.slate} strokeWidth={2.5} />
+                        )}
+                      </TouchableOpacity>
+                    )}
+
+                    <TouchableOpacity
+                      style={[styles.toolCircleBtn, { backgroundColor: T.yellowSoft }]}
+                      onPress={() => setActiveSegment('camera')}
+                    >
+                      <Camera size={16} color={T.slate} strokeWidth={2.5} />
+                    </TouchableOpacity>
+                  </View>
 
                   <AnimatedPressable
-                    style={[styles.roundToolBtn, { backgroundColor: T.pinkSoft }, isDictating && styles.micBtnActive]}
-                    onPress={handleToggleDictation}
-                  >
-                    <Mic
-                      size={18}
-                      color={isDictating ? '#FFFFFF' : T.slate}
-                      strokeWidth={2.4}
-                    />
-                  </AnimatedPressable>
-
-                  <AnimatedPressable
-                    style={[styles.roundToolBtn, { backgroundColor: T.yellowSoft }]}
-                    onPress={() => setActiveSegment('camera')}
-                  >
-                    <Camera size={18} color={T.slate} strokeWidth={2.4} />
-                  </AnimatedPressable>
-
-                  <AnimatedPressable
-                    style={styles.translateBtn}
+                    style={styles.translatePrimaryBtn}
                     onPress={handleTranslate}
                     disabled={loading}
                   >
                     {loading ? (
                       <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
-                      <>
-                        <Text style={styles.translateBtnText}>Translate</Text>
-                        <Sparkles size={15} color="#FFFFFF" strokeWidth={2.5} />
-                      </>
+                      <Text style={styles.translatePrimaryText}>Translate</Text>
                     )}
                   </AnimatedPressable>
                 </View>
               </View>
 
               {translatedText ? (
-                <Animated.View style={[styles.resultCard, { opacity: resultFadeAnim }]}>
-                  <View style={styles.resultCardStrip} />
-
-                  <View style={styles.resultHeaderRow}>
+                <Animated.View style={[styles.outputCard, { opacity: resultFadeAnim }]}>
+                  <View style={styles.outputHeader}>
                     <StickerBadge
-                      label={`${getLangObj(targetLang).name.toUpperCase()} OUTPUT`}
+                      label={getLangObj(targetLang).name.toUpperCase()}
                       bg={T.mint}
                       tilt={-1}
                     />
-                    <View style={styles.quickActions}>
+
+                    <View style={styles.outputActions}>
                       <TouchableOpacity
-                        style={styles.speedBadge}
+                        style={styles.rateChip}
                         onPress={toggleSpeechRate}
-                        accessibilityLabel="Speech Speed"
                       >
-                        <Text style={styles.speedBadgeText}>{speechRate}x</Text>
+                        <Text style={styles.rateChipText}>{speechRate}x</Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
                         style={[
-                          styles.actionIcon,
-                          { backgroundColor: T.yellow },
-                          isPlayingAudio && styles.actionIconActive,
+                          styles.miniCircleBtn,
+                          { backgroundColor: isPlayingAudio ? T.violet : T.yellow },
                         ]}
                         onPress={() => handleToggleSpeak(translatedText, targetLang)}
                       >
                         {isPlayingAudio ? (
-                          <VolumeX size={16} color="#FFFFFF" strokeWidth={2.5} />
+                          <VolumeX size={15} color="#FFFFFF" strokeWidth={2.5} />
                         ) : (
-                          <Volume2 size={16} color={T.slate} strokeWidth={2.5} />
+                          <Volume2 size={15} color={T.slate} strokeWidth={2.5} />
                         )}
                       </TouchableOpacity>
+
                       <TouchableOpacity
-                        style={styles.actionIcon}
+                        style={styles.miniCircleBtn}
                         onPress={() => handleCopy(translatedText)}
                       >
-                        <Copy size={15} color={T.slate} strokeWidth={2.4} />
+                        <Copy size={14} color={T.slate} strokeWidth={2.4} />
                       </TouchableOpacity>
+
                       <TouchableOpacity
                         style={[
-                          styles.actionIcon,
+                          styles.miniCircleBtn,
                           isSaved && { backgroundColor: T.pink },
                         ]}
                         onPress={handleBookmark}
                       >
                         <Bookmark
-                          size={15}
+                          size={14}
                           color={T.slate}
                           fill={isSaved ? T.slate : 'none'}
                           strokeWidth={2.4}
@@ -659,103 +873,64 @@ export default function TranslateScreen() {
                     </View>
                   </View>
 
-                  <Text style={styles.translatedMainText}>{translatedText}</Text>
-
-                  {inputText ? (
-                    <View style={[styles.sourceBox, isPlayingAudio && styles.sourceBoxActive]}>
-                      <Text style={styles.sourceLabel}>
-                        {getLangObj(sourceLang).name.toUpperCase()} ORIGINAL
-                      </Text>
-                      <Text style={styles.sourceText}>{inputText}</Text>
-                    </View>
-                  ) : null}
+                  <Text style={styles.outputMainText}>{translatedText}</Text>
 
                   {pronunciation ? (
-                    <View style={styles.romajiBadge}>
-                      <Text style={styles.pronunciationSub}>🗣️ {pronunciation}</Text>
-                    </View>
+                    <Text style={styles.outputPronunciation}>{pronunciation}</Text>
                   ) : null}
 
-                  <View style={styles.divider} />
+                  <View style={styles.practiceDivider} />
 
-                  <Animated.View style={{ transform: [{ scale: isRecording ? pulseAnim : 1 }] }}>
+                  <Animated.View
+                    style={{ transform: [{ scale: isRecording ? pulseAnim : 1 }] }}
+                  >
                     <AnimatedPressable
                       style={[
-                        styles.inlinePracticeBtn,
-                        isRecording && styles.inlinePracticeBtnRecording,
+                        styles.pronounceBarBtn,
+                        isRecording && { backgroundColor: T.pink },
                       ]}
                       onPress={startInlinePractice}
                       disabled={isRecording}
                     >
-                      <Mic size={18} color={isRecording ? '#FFFFFF' : T.slate} strokeWidth={2.5} />
-                      <Text
-                        style={[
-                          styles.inlinePracticeBtnText,
-                          isRecording && { color: '#FFFFFF' },
-                        ]}
-                      >
-                        {isRecording ? 'Listening... Speak now' : 'Practice Pronouncing'}
+                      <Mic size={16} color={T.slate} strokeWidth={2.5} />
+                      <Text style={styles.pronounceBarText}>
+                        {isRecording ? 'Listening...' : 'Practice Pronouncing'}
                       </Text>
                     </AnimatedPressable>
                   </Animated.View>
 
-                  {isPracticing && (
-                    <View style={styles.feedbackContainer}>
-                      {isRecording ? (
-                        <View style={styles.listeningBox}>
-                          <ActivityIndicator size="small" color={T.violet} />
-                          <Text style={styles.listeningText}>
-                            Analyzing pronunciation against native speech model...
-                          </Text>
-                        </View>
-                      ) : accuracyScore !== null ? (
-                        <View style={styles.scoreBox}>
-                          <View
-                            style={[
-                              styles.scoreCircle,
-                              {
-                                backgroundColor:
-                                  displayScore >= 85
-                                    ? T.mint
-                                    : displayScore >= 65
-                                    ? T.yellow
-                                    : T.coral,
-                              },
-                            ]}
-                          >
-                            <Text style={styles.scoreNum}>{displayScore}%</Text>
-                            <Text style={styles.scoreSub}>ACCURACY</Text>
-                          </View>
-                          <View style={{ flex: 1, paddingLeft: 12 }}>
-                            <Text style={styles.scoreTitle}>
-                              {displayScore >= 90
-                                ? '🌟 Excellent Native Accent!'
-                                : displayScore >= 75
-                                ? '👍 Good Pronunciation!'
-                                : displayScore >= 50
-                                ? '⚠️ Needs More Practice'
-                                : '❌ Pronunciation Unrecognized'}
-                            </Text>
-                            {practiceFeedback ? (
-                              <Text style={styles.scoreDetail}>{practiceFeedback}</Text>
-                            ) : null}
-                            {lastSpokenText ? (
-                              <Text
-                                style={[
-                                  styles.scoreDetail,
-                                  {
-                                    marginTop: 4,
-                                    fontFamily: 'PlusJakartaSans_700Bold',
-                                    color: T.violetDark,
-                                  },
-                                ]}
-                              >
-                                Heard: "{lastSpokenText}"
-                              </Text>
-                            ) : null}
-                          </View>
-                        </View>
-                      ) : null}
+                  {isPracticing && !isRecording && accuracyScore !== null && (
+                    <View style={styles.inlineScoreRow}>
+                      <View
+                        style={[
+                          styles.inlineScoreBadge,
+                          {
+                            backgroundColor:
+                              displayScore >= 80
+                                ? T.mint
+                                : displayScore >= 60
+                                ? T.yellow
+                                : T.coral,
+                          },
+                        ]}
+                      >
+                        <Text style={styles.inlineScoreVal}>{displayScore}%</Text>
+                      </View>
+                      <View style={{ flex: 1, paddingLeft: 12 }}>
+                        <Text style={styles.inlineScoreTitle}>
+                          {displayScore >= 85
+                            ? 'Clear pronunciation'
+                            : displayScore >= 65
+                            ? 'Good attempt'
+                            : 'Try speaking a bit slower'}
+                        </Text>
+                        {practiceFeedback ? (
+                          <Text style={styles.inlineScoreSub}>{practiceFeedback}</Text>
+                        ) : null}
+                        {lastSpokenText ? (
+                          <Text style={styles.inlineHeard}>Heard: "{lastSpokenText}"</Text>
+                        ) : null}
+                      </View>
                     </View>
                   )}
                 </Animated.View>
@@ -763,57 +938,69 @@ export default function TranslateScreen() {
             </View>
           )}
 
+          {/* ── CAMERA & SIGN SCANNER ── */}
           {activeSegment === 'camera' && (
             <View>
-              <View style={styles.cameraActionCard}>
-                <View style={styles.cameraIconTile}>
-                  <Camera size={30} color={T.slate} strokeWidth={2.4} />
-                </View>
-                <Text style={styles.cameraCardTitle}>Sign & Menu Scanner</Text>
-                <Text style={styles.cameraCardSub}>
-                  Snap street signs, subway maps, or restaurant menus to extract text and
-                  translate instantly.
+              <View style={styles.scannerCard}>
+                <StickerBadge
+                  label={`${deviceMedia.deviceLabel} · ${deviceMedia.acceptedImageFormatsLabel}`}
+                  bg={T.mintSoft}
+                  tilt={-1}
+                  style={{ alignSelf: 'center', marginBottom: 16 }}
+                />
+
+                <GeometricBadgeTile index={2} size={60}>
+                  <Camera size={26} color={T.slate} strokeWidth={2.5} />
+                </GeometricBadgeTile>
+
+                <Text style={styles.scannerTitle}>Sign & Menu Lens</Text>
+                <Text style={styles.scannerSub}>
+                  {deviceMedia.isDesktopWeb
+                    ? `Capture live from your webcam or choose ${deviceMedia.acceptedImageFormatsLabel} files to extract and translate text.`
+                    : `Snap street signs, transit boards, or menus (${deviceMedia.acceptedImageFormatsLabel}) for instant translation.`}
                 </Text>
 
-                <View style={styles.cameraBtnRow}>
-                  <AnimatedPressable style={styles.primaryCameraBtn} onPress={handleTakePhoto}>
+                <View style={styles.scannerBtnsRow}>
+                  <AnimatedPressable
+                    style={styles.scannerPrimaryBtn}
+                    onPress={handleTakePhoto}
+                  >
                     <Camera size={16} color="#FFFFFF" strokeWidth={2.5} />
-                    <Text style={styles.primaryCameraBtnText}>Take Photo</Text>
+                    <Text style={styles.scannerPrimaryText}>
+                      {deviceMedia.cameraButtonLabel}
+                    </Text>
                   </AnimatedPressable>
 
                   <AnimatedPressable
-                    style={styles.secondaryCameraBtn}
+                    style={styles.scannerSecondaryBtn}
                     onPress={handlePickFromLibrary}
                   >
                     <ImageIcon size={16} color={T.slate} strokeWidth={2.5} />
-                    <Text style={styles.secondaryCameraBtnText}>Upload Image</Text>
+                    <Text style={styles.scannerSecondaryText}>
+                      {deviceMedia.libraryButtonLabel}
+                    </Text>
                   </AnimatedPressable>
                 </View>
               </View>
 
               {ocrImageUri && (
-                <Animated.View style={[styles.ocrPreviewCard, { opacity: ocrFadeAnim }]}>
-                  <View style={styles.ocrPreviewHeader}>
-                    <StickerBadge
-                      label="SCANNED IMAGE"
-                      bg={T.yellow}
-                      tilt={-1}
-                      icon={<Camera size={11} color={T.slate} strokeWidth={2.5} />}
-                    />
-                    <TouchableOpacity style={styles.closeMiniBtn} onPress={dismissOCRPreview}>
-                      <X size={15} color={T.slate} strokeWidth={2.5} />
+                <Animated.View style={[styles.ocrCard, { opacity: ocrFadeAnim }]}>
+                  <View style={styles.ocrHeader}>
+                    <StickerBadge label="SCANNED SIGN" bg={T.yellow} tilt={-1} />
+                    <TouchableOpacity
+                      style={styles.miniCircleBtn}
+                      onPress={dismissOCRPreview}
+                    >
+                      <X size={15} color={T.slate} strokeWidth={2.6} />
                     </TouchableOpacity>
                   </View>
 
-                  <View style={styles.ocrImageWrapper}>
+                  <View style={styles.ocrImgFrame}>
                     <Image
                       source={{ uri: ocrImageUri }}
-                      style={styles.ocrImage}
+                      style={styles.ocrPreviewImg}
                       resizeMode="cover"
                     />
-                    <View style={styles.ocrHighlightOverlay}>
-                      <View style={styles.ocrHighlightBorder} />
-                    </View>
                   </View>
 
                   {ocrLoading && (
@@ -826,68 +1013,28 @@ export default function TranslateScreen() {
                   )}
 
                   {ocrResult && (
-                    <View style={styles.ocrResultBox}>
-                      <View style={styles.ocrResultHeaderRow}>
-                        <Text style={styles.ocrResultRegion}>{ocrResult.regionDescription}</Text>
-                        <View
-                          style={[
-                            styles.ocrNetworkBadge,
-                            ocrResult.requiresNetwork
-                              ? { backgroundColor: T.yellow }
-                              : { backgroundColor: T.mint },
-                          ]}
-                        >
-                          {ocrResult.requiresNetwork ? (
-                            <Wifi size={11} color={T.slate} strokeWidth={2.5} />
-                          ) : (
-                            <WifiOff size={11} color={T.slate} strokeWidth={2.5} />
-                          )}
-                          <Text style={styles.ocrNetworkBadgeText}>
-                            {ocrResult.requiresNetwork ? 'Cloud Scan' : 'Offline Scan'}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <Text style={styles.ocrExtractedText}>
-                        {getLangObj(ocrResult.detectedLanguage || 'ja').flag}{' '}
-                        {ocrResult.extractedText}
+                    <View style={styles.ocrResultBody}>
+                      <Text style={styles.ocrMetaLine}>
+                        {ocrResult.regionDescription} · {ocrResult.confidence}% confidence
                       </Text>
-                      <Text style={styles.ocrConfidence}>
-                        {ocrResult.confidence}% confidence • {ocrResult.method}
+                      <Text style={styles.ocrExtractedText}>
+                        {ocrResult.extractedText}
                       </Text>
 
                       {translatedText ? (
-                        <View style={styles.ocrTranslationBox}>
-                          <View
-                            style={{
-                              flexDirection: 'row',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              marginBottom: 6,
-                            }}
-                          >
-                            <Text style={styles.ocrTranslationLabel}>
-                              {getLangObj(targetLang).name.toUpperCase()} TRANSLATION
+                        <View style={styles.ocrTranslatedBox}>
+                          <View style={styles.ocrTranslatedTop}>
+                            <Text style={styles.ocrTransLang}>
+                              {getLangObj(targetLang).name.toUpperCase()}
                             </Text>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                              <TouchableOpacity
-                                style={styles.speedBadgeSmall}
-                                onPress={toggleSpeechRate}
-                              >
-                                <Text style={styles.speedBadgeTextSmall}>{speechRate}x</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                style={styles.ocrAudioBtn}
-                                onPress={() => handleToggleSpeak(translatedText, targetLang)}
-                              >
-                                <Volume2 size={15} color={T.slate} strokeWidth={2.5} />
-                              </TouchableOpacity>
-                            </View>
+                            <TouchableOpacity
+                              style={[styles.miniCircleBtn, { backgroundColor: T.yellow }]}
+                              onPress={() => handleToggleSpeak(translatedText, targetLang)}
+                            >
+                              <Volume2 size={14} color={T.slate} strokeWidth={2.5} />
+                            </TouchableOpacity>
                           </View>
                           <Text style={styles.ocrTranslatedText}>{translatedText}</Text>
-                          {pronunciation ? (
-                            <Text style={styles.ocrPronunciationText}>🗣️ {pronunciation}</Text>
-                          ) : null}
                         </View>
                       ) : null}
                     </View>
@@ -897,52 +1044,56 @@ export default function TranslateScreen() {
             </View>
           )}
 
+          {/* ── SAVED PHRASES ── */}
           {activeSegment === 'saved' && (
             <View>
               {savedPhrases.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <View style={styles.emptyIconCircle}>
-                    <Bookmark size={28} color={T.slate} strokeWidth={2.4} />
-                  </View>
-                  <Text style={styles.emptyTitle}>No Bookmarked Phrases</Text>
+                <View style={styles.emptyCard}>
+                  <GeometricBadgeTile index={1} size={56}>
+                    <Bookmark size={24} color={T.slate} strokeWidth={2.4} />
+                  </GeometricBadgeTile>
+                  <Text style={styles.emptyTitle}>No saved phrases yet</Text>
                   <Text style={styles.emptySub}>
-                    Save key translations during Live Practice to access them offline anytime.
+                    Bookmark key translations to keep them accessible offline anytime.
                   </Text>
                 </View>
               ) : (
-                savedPhrases.map((item: any) => (
-                  <AnimatedPressable key={item.id} style={styles.savedCard}>
-                    <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text style={styles.savedPhraseText}>{item.phrase}</Text>
-                      <Text style={styles.savedTranslation}>{item.translation}</Text>
-                      {item.pronunciation ? (
-                        <Text style={styles.savedPronunciation}>🗣️ {item.pronunciation}</Text>
-                      ) : null}
+                <View style={{ gap: 11 }}>
+                  {savedPhrases.map((item: any) => (
+                    <View key={item.id} style={styles.savedRowCard}>
+                      <View style={{ flex: 1, paddingRight: 10 }}>
+                        <Text style={styles.savedOriginal}>{item.phrase}</Text>
+                        <Text style={styles.savedTranslated}>{item.translation}</Text>
+                        {item.pronunciation ? (
+                          <Text style={styles.savedPhonetic}>{item.pronunciation}</Text>
+                        ) : null}
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 7 }}>
+                        <TouchableOpacity
+                          style={[styles.miniCircleBtn, { backgroundColor: T.yellow }]}
+                          onPress={() => handleToggleSpeak(item.phrase)}
+                        >
+                          <Volume2 size={14} color={T.slate} strokeWidth={2.5} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.miniCircleBtn, { backgroundColor: T.coralSoft }]}
+                          onPress={() => {
+                            HapticsManager.light();
+                            deleteSavedPhrase(item.id);
+                          }}
+                        >
+                          <Trash2 size={14} color={T.slate} strokeWidth={2.4} />
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                    <View style={styles.savedActions}>
-                      <TouchableOpacity
-                        style={[styles.savedIconBtn, { backgroundColor: T.yellow }]}
-                        onPress={() => handleToggleSpeak(item.phrase)}
-                      >
-                        <Volume2 size={15} color={T.slate} strokeWidth={2.5} />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.savedIconBtn, { backgroundColor: T.coralSoft }]}
-                        onPress={() => {
-                          HapticsManager.light();
-                          deleteSavedPhrase(item.id);
-                        }}
-                      >
-                        <Trash2 size={15} color={T.slate} strokeWidth={2.5} />
-                      </TouchableOpacity>
-                    </View>
-                  </AnimatedPressable>
-                ))
+                  ))}
+                </View>
               )}
             </View>
           )}
         </ScrollView>
 
+        {/* ── Language Picker Modal ── */}
         <Modal
           visible={langPickerModal !== null}
           transparent
@@ -950,29 +1101,24 @@ export default function TranslateScreen() {
           onRequestClose={() => setLangPickerModal(null)}
         >
           <TouchableOpacity
-            style={styles.modalOverlay}
+            style={styles.modalBackdrop}
             activeOpacity={1}
             onPress={() => setLangPickerModal(null)}
           >
-            <View style={styles.langPickerContainer}>
-              <View style={styles.langPickerHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={styles.globeBadge}>
-                    <Globe size={16} color={T.slate} strokeWidth={2.5} />
-                  </View>
-                  <Text style={styles.langPickerTitle}>
-                    {langPickerModal === 'source' ? 'Source Language' : 'Target Language'}
-                  </Text>
-                </View>
+            <View style={styles.pickerDialog}>
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>
+                  {langPickerModal === 'source' ? 'Translate from' : 'Translate to'}
+                </Text>
                 <TouchableOpacity
-                  style={styles.closeMiniBtn}
+                  style={[styles.miniCircleBtn, { backgroundColor: T.yellow }]}
                   onPress={() => setLangPickerModal(null)}
                 >
-                  <X size={16} color={T.slate} strokeWidth={2.6} />
+                  <X size={15} color={T.slate} strokeWidth={2.6} />
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={{ maxHeight: 380 }}>
+              <ScrollView style={{ maxHeight: 360 }}>
                 {SUPPORTED_LANGUAGES.map((lang) => {
                   const isSelected =
                     langPickerModal === 'source'
@@ -983,41 +1129,28 @@ export default function TranslateScreen() {
                     <TouchableOpacity
                       key={lang.code}
                       style={[
-                        styles.langModalItem,
-                        isSelected && styles.langModalItemActive,
+                        styles.pickerRow,
+                        isSelected && styles.pickerRowActive,
                       ]}
                       onPress={() => {
                         HapticsManager.light();
                         if (langPickerModal === 'source') {
-                          if (lang.code === targetLang) {
-                            setTargetLang(sourceLang);
-                          }
+                          if (lang.code === targetLang) setTargetLang(sourceLang);
                           setSourceLang(lang.code);
                         } else {
-                          if (lang.code === sourceLang) {
-                            setSourceLang(targetLang);
-                          }
+                          if (lang.code === sourceLang) setSourceLang(targetLang);
                           setTargetLang(lang.code);
                         }
                         setLangPickerModal(null);
                       }}
                     >
-                      <Text style={styles.langModalFlag}>{lang.flag}</Text>
+                      <Text style={{ fontSize: 20 }}>{lang.flag}</Text>
                       <View style={{ flex: 1, marginLeft: 12 }}>
-                        <Text
-                          style={[
-                            styles.langModalName,
-                            isSelected && styles.langModalNameActive,
-                          ]}
-                        >
-                          {lang.name}
-                        </Text>
-                        <Text style={styles.langModalSub}>{lang.nativeName}</Text>
+                        <Text style={styles.pickerLangName}>{lang.name}</Text>
+                        <Text style={styles.pickerLangNative}>{lang.nativeName}</Text>
                       </View>
                       {isSelected && (
-                        <View style={styles.checkCircle}>
-                          <Check size={14} color={T.slate} strokeWidth={3} />
-                        </View>
+                        <Check size={17} color={T.slate} strokeWidth={2.8} />
                       )}
                     </TouchableOpacity>
                   );
@@ -1026,6 +1159,96 @@ export default function TranslateScreen() {
             </View>
           </TouchableOpacity>
         </Modal>
+
+        {/* ── Desktop Live Webcam Modal ── */}
+        {Platform.OS === 'web' && (
+          <Modal
+            visible={webcamModalVisible}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setWebcamModalVisible(false)}
+          >
+            <View style={styles.modalBackdrop}>
+              <View style={styles.webcamDialog}>
+                <View style={styles.pickerHeader}>
+                  <Text style={styles.pickerTitle}>Live Webcam Lens</Text>
+                  <TouchableOpacity
+                    style={[styles.miniCircleBtn, { backgroundColor: T.yellow }]}
+                    onPress={() => setWebcamModalVisible(false)}
+                  >
+                    <X size={15} color={T.slate} strokeWidth={2.6} />
+                  </TouchableOpacity>
+                </View>
+
+                {webcamError ? (
+                  <View style={{ paddingVertical: 18, alignItems: 'center' }}>
+                    <Text style={styles.emptySub}>{webcamError}</Text>
+                    <AnimatedPressable
+                      style={[styles.scannerSecondaryBtn, { marginTop: 14 }]}
+                      onPress={() => {
+                        setWebcamModalVisible(false);
+                        handlePickFromLibrary();
+                      }}
+                    >
+                      <ImageIcon size={16} color={T.slate} strokeWidth={2.5} />
+                      <Text style={styles.scannerSecondaryText}>
+                        {deviceMedia.libraryButtonLabel}
+                      </Text>
+                    </AnimatedPressable>
+                  </View>
+                ) : (
+                  <>
+                    <View style={styles.webcamVideoBox}>
+                      {React.createElement('video', {
+                        ref: (el: any) => {
+                          webcamVideoRef.current = el;
+                          if (
+                            el &&
+                            webcamStreamRef.current &&
+                            el.srcObject !== webcamStreamRef.current
+                          ) {
+                            el.srcObject = webcamStreamRef.current;
+                            el.play?.().catch(() => {});
+                          }
+                        },
+                        autoPlay: true,
+                        playsInline: true,
+                        muted: true,
+                        style: {
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                        },
+                      })}
+                    </View>
+
+                    <View style={styles.scannerBtnsRow}>
+                      <AnimatedPressable
+                        style={styles.scannerSecondaryBtn}
+                        onPress={() =>
+                          setWebcamFacing((prev) =>
+                            prev === 'environment' ? 'user' : 'environment'
+                          )
+                        }
+                      >
+                        <RefreshCw size={15} color={T.slate} strokeWidth={2.5} />
+                        <Text style={styles.scannerSecondaryText}>Flip</Text>
+                      </AnimatedPressable>
+
+                      <AnimatedPressable
+                        style={styles.scannerPrimaryBtn}
+                        onPress={handleCaptureWebcamFrame}
+                      >
+                        <Camera size={16} color="#FFFFFF" strokeWidth={2.5} />
+                        <Text style={styles.scannerPrimaryText}>Capture & Scan</Text>
+                      </AnimatedPressable>
+                    </View>
+                  </>
+                )}
+              </View>
+            </View>
+          </Modal>
+        )}
       </GeometricCanvas>
     </SafeAreaView>
   );
@@ -1034,30 +1257,28 @@ export default function TranslateScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: T.cream,
+    backgroundColor: T.white,
   },
   container: {
-    paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'ios' ? 14 : 22,
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 12 : 22,
     paddingBottom: 118,
   },
   header: {
     marginBottom: 16,
   },
   headerTitle: {
-    fontSize: 26,
+    fontSize: 30,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    letterSpacing: -0.5,
-    marginTop: 6,
+    letterSpacing: -0.6,
   },
   headerSub: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateSubtle,
-    marginTop: 2,
   },
-  segmentContainer: {
+  segmentedTrack: {
     flexDirection: 'row',
     backgroundColor: T.white,
     borderRadius: 999,
@@ -1067,497 +1288,365 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     ...TravelTheme.shadows.popSm,
   },
-  segmentBtn: {
+  segmentItem: {
     flex: 1,
-    paddingVertical: 9,
+    paddingVertical: 8,
     alignItems: 'center',
     borderRadius: 999,
-  },
-  segmentBtnActive: {
     borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  segmentItemActive: {
     borderColor: T.slate,
   },
-  segmentText: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+  segmentLabel: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slateMuted,
   },
-  segmentTextActive: {
+  segmentLabelActive: {
     color: T.slate,
     fontFamily: 'Outfit_800ExtraBold',
-  },
-  quickPairsWrapper: {
-    marginBottom: 12,
   },
   quickPairsScroll: {
     gap: 8,
-    paddingVertical: 3,
-    paddingRight: 8,
   },
-  quickPairChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 999,
+  quickChip: {
     backgroundColor: T.white,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
   },
-  quickPairChipActive: {
+  quickChipActive: {
     backgroundColor: T.yellow,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
-  quickPairText: {
+  quickChipText: {
     fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slateSubtle,
   },
-  quickPairTextActive: {
+  quickChipTextActive: {
     color: T.slate,
     fontFamily: 'Outfit_800ExtraBold',
   },
-  langSelectorRow: {
+  langRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: T.white,
-    borderRadius: 999,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    borderWidth: 2,
-    borderColor: T.slate,
+    gap: 8,
     marginBottom: 14,
-    ...TravelTheme.shadows.popMd,
   },
   langPill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    paddingVertical: 10,
     paddingHorizontal: 12,
-    paddingVertical: 7,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: T.slate,
-    maxWidth: '42%',
+    gap: 7,
+    ...TravelTheme.shadows.popXs,
   },
   langFlag: {
-    fontSize: 16,
+    fontSize: 17,
   },
-  langNameText: {
-    fontSize: 12.5,
+  langName: {
+    fontSize: 13.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  swapBtnCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: T.pink,
+  swapCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: T.yellow,
     borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
-  inputCard: {
+  editorCard: {
     backgroundColor: T.white,
     borderRadius: 24,
     padding: 16,
-    paddingTop: 22,
     borderWidth: 2,
     borderColor: T.slate,
     marginBottom: 16,
     position: 'relative',
-    overflow: 'hidden',
     ...TravelTheme.shadows.popMd,
   },
-  inputCardStrip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 7,
-    backgroundColor: T.violet,
-    borderBottomWidth: 2,
-    borderBottomColor: T.slate,
-  },
   textInput: {
-    fontSize: 15,
+    minHeight: 104,
+    fontSize: 16.5,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slate,
-    minHeight: 68,
     textAlignVertical: 'top',
+    paddingRight: 28,
+    lineHeight: 24,
   },
-  inputActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+  clearInputBtn: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: T.slateSoft,
+    borderWidth: 1.5,
+    borderColor: T.slate,
     alignItems: 'center',
-    marginTop: 10,
+    justifyContent: 'center',
+  },
+  editorToolbar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 12,
+    marginTop: 8,
+    borderTopWidth: 1.5,
+    borderTopColor: '#E2E8F0',
+  },
+  toolbarLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-  inputSpeakerBtn: {
+  toolCircleBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: T.mint,
     borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 'auto',
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
-  roundToolBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
-  },
-  micBtnActive: {
+  translatePrimaryBtn: {
     backgroundColor: T.violet,
-  },
-  translateBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: T.violet,
-    paddingHorizontal: 18,
-    height: 42,
+    paddingHorizontal: 22,
+    paddingVertical: 10,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
-    gap: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
     ...TravelTheme.shadows.button,
   },
-  translateBtnText: {
-    fontSize: 13.5,
+  translatePrimaryText: {
+    fontSize: 14,
     fontFamily: 'Outfit_800ExtraBold',
     color: '#FFFFFF',
   },
-  resultCard: {
+  outputCard: {
     backgroundColor: T.white,
     borderRadius: 24,
     padding: 18,
-    paddingTop: 24,
     borderWidth: 2,
     borderColor: T.slate,
-    position: 'relative',
-    overflow: 'hidden',
-    ...TravelTheme.shadows.popLg,
+    ...TravelTheme.shadows.popMd,
   },
-  resultCardStrip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 7,
-    backgroundColor: T.mint,
-    borderBottomWidth: 2,
-    borderBottomColor: T.slate,
-  },
-  resultHeaderRow: {
+  outputHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
-  quickActions: {
+  outputActions: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
-    alignItems: 'center',
   },
-  actionIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: T.cream,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  actionIconActive: {
-    backgroundColor: T.violet,
-  },
-  speedBadge: {
-    height: 32,
-    paddingHorizontal: 10,
+  rateChip: {
+    backgroundColor: T.slateSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: T.violetSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1.8,
     borderColor: T.slate,
   },
-  speedBadgeText: {
-    fontFamily: 'Outfit_800ExtraBold',
+  rateChipText: {
     fontSize: 11,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  speedBadgeSmall: {
-    height: 28,
-    paddingHorizontal: 8,
-    borderRadius: 999,
-    backgroundColor: T.violetSoft,
+  miniCircleBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: T.white,
+    borderWidth: 1.8,
+    borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: T.slate,
   },
-  speedBadgeTextSmall: {
-    fontFamily: 'Outfit_800ExtraBold',
-    fontSize: 10.5,
-    color: T.slate,
-  },
-  translatedMainText: {
-    fontSize: 21,
+  outputMainText: {
+    fontSize: 22,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    marginBottom: 10,
-    lineHeight: 27,
+    lineHeight: 30,
   },
-  sourceBox: {
-    backgroundColor: T.yellowSoft,
-    borderRadius: 16,
-    padding: 10,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    marginBottom: 8,
-  },
-  sourceBoxActive: {
-    backgroundColor: T.violetSoft,
-  },
-  sourceLabel: {
-    fontSize: 9,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slateMuted,
-    letterSpacing: 0.7,
-    marginBottom: 2,
-  },
-  sourceText: {
+  outputPronunciation: {
     fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans_700Bold',
-    color: T.slate,
-    lineHeight: 19,
-  },
-  romajiBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: T.slateSoft,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-  },
-  pronunciationSub: {
-    fontSize: 12,
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slate,
+    color: T.violetDark,
+    marginTop: 6,
   },
-  divider: {
-    height: 2,
-    backgroundColor: T.slateSoft,
+  practiceDivider: {
+    height: 1.5,
+    backgroundColor: '#E2E8F0',
     marginVertical: 14,
   },
-  inlinePracticeBtn: {
+  pronounceBarBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.pink,
-    paddingVertical: 13,
+    backgroundColor: T.yellow,
+    paddingVertical: 11,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
-    gap: 8,
+    gap: 7,
     ...TravelTheme.shadows.button,
   },
-  inlinePracticeBtnRecording: {
-    backgroundColor: T.violet,
-  },
-  inlinePracticeBtnText: {
-    fontSize: 14.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  feedbackContainer: {
-    marginTop: 14,
-    backgroundColor: T.cream,
-    borderRadius: 18,
-    padding: 12,
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  listeningBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  listeningText: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateSubtle,
-    flex: 1,
-  },
-  scoreBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  scoreCircle: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 14,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  scoreNum: {
-    fontSize: 18,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  scoreSub: {
-    fontSize: 8,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  scoreTitle: {
+  pronounceBarText: {
     fontSize: 13.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  scoreDetail: {
-    fontSize: 11.5,
+  inlineScoreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    backgroundColor: T.slateSoft,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1.8,
+    borderColor: T.slate,
+  },
+  inlineScoreBadge: {
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1.8,
+    borderColor: T.slate,
+  },
+  inlineScoreVal: {
+    fontSize: 17,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+  },
+  inlineScoreTitle: {
+    fontSize: 13.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+  },
+  inlineScoreSub: {
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
-    marginTop: 2,
+    marginTop: 1,
   },
-  cameraActionCard: {
+  inlineHeard: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: T.violetDark,
+    marginTop: 3,
+  },
+  scannerCard: {
     backgroundColor: T.white,
-    borderRadius: 24,
-    padding: 22,
+    borderRadius: 26,
+    padding: 24,
     alignItems: 'center',
     borderWidth: 2,
     borderColor: T.slate,
     marginBottom: 16,
     ...TravelTheme.shadows.popMd,
   },
-  cameraIconTile: {
-    width: 64,
-    height: 64,
-    borderRadius: 22,
-    backgroundColor: T.pink,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ rotate: '-3deg' }],
-    ...TravelTheme.shadows.popSm,
-  },
-  cameraCardTitle: {
-    fontSize: 19,
+  scannerTitle: {
+    fontSize: 21,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
     marginTop: 14,
   },
-  cameraCardSub: {
-    fontSize: 12.5,
+  scannerSub: {
+    fontSize: 13,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
     textAlign: 'center',
     marginTop: 6,
-    lineHeight: 18,
+    lineHeight: 19,
   },
-  cameraBtnRow: {
+  scannerBtnsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 18,
+    marginTop: 20,
+    width: '100%',
   },
-  primaryCameraBtn: {
+  scannerPrimaryBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: T.violet,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    paddingVertical: 12,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
-    gap: 6,
+    gap: 7,
     ...TravelTheme.shadows.button,
   },
-  primaryCameraBtnText: {
+  scannerPrimaryText: {
     fontSize: 13.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: '#FFFFFF',
   },
-  secondaryCameraBtn: {
+  scannerSecondaryBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: T.yellow,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    paddingVertical: 12,
     borderRadius: 999,
-    gap: 6,
     borderWidth: 2,
     borderColor: T.slate,
+    gap: 7,
     ...TravelTheme.shadows.button,
   },
-  secondaryCameraBtnText: {
+  scannerSecondaryText: {
     fontSize: 13.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  ocrPreviewCard: {
+  ocrCard: {
     backgroundColor: T.white,
     borderRadius: 24,
     padding: 16,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 14,
     ...TravelTheme.shadows.popMd,
   },
-  ocrPreviewHeader: {
+  ocrHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
-  closeMiniBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: T.yellow,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ocrImageWrapper: {
+  ocrImgFrame: {
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: T.slate,
-    position: 'relative',
     marginBottom: 12,
   },
-  ocrImage: {
+  ocrPreviewImg: {
     width: '100%',
-    height: 170,
-  },
-  ocrHighlightOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 12,
-  },
-  ocrHighlightBorder: {
-    width: '85%',
-    height: '70%',
-    borderWidth: 2.5,
-    borderColor: T.yellow,
-    borderRadius: 12,
-    borderStyle: 'dashed',
+    height: 176,
   },
   ocrLoadingRow: {
     flexDirection: 'row',
@@ -1566,250 +1655,175 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   ocrLoadingText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateSubtle,
   },
-  ocrResultBox: {
-    backgroundColor: T.cream,
-    borderRadius: 18,
+  ocrResultBody: {
+    backgroundColor: T.slateSoft,
+    borderRadius: 16,
     padding: 14,
-    borderWidth: 2,
+    borderWidth: 1.8,
     borderColor: T.slate,
   },
-  ocrResultHeaderRow: {
+  ocrMetaLine: {
+    fontSize: 11,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slateMuted,
+    marginBottom: 4,
+  },
+  ocrExtractedText: {
+    fontSize: 16,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+  },
+  ocrTranslatedBox: {
+    backgroundColor: T.white,
+    borderRadius: 14,
+    padding: 12,
+    marginTop: 10,
+    borderWidth: 1.8,
+    borderColor: T.slate,
+  },
+  ocrTranslatedTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
-  },
-  ocrResultRegion: {
-    fontSize: 11,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slateSubtle,
-    flex: 1,
-  },
-  ocrNetworkBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    gap: 4,
-  },
-  ocrNetworkBadgeText: {
-    fontSize: 9.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  ocrExtractedText: {
-    fontSize: 15.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-    lineHeight: 21,
     marginBottom: 4,
   },
-  ocrConfidence: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateMuted,
-  },
-  ocrTranslationBox: {
-    backgroundColor: T.white,
-    borderRadius: 14,
-    padding: 10,
-    marginTop: 10,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-  },
-  ocrTranslationLabel: {
-    fontSize: 9,
+  ocrTransLang: {
+    fontSize: 10,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.violetDark,
     letterSpacing: 0.7,
   },
-  ocrAudioBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: T.yellow,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   ocrTranslatedText: {
-    fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 15.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slate,
-    marginTop: 2,
   },
-  ocrPronunciationText: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateSubtle,
-    marginTop: 4,
-  },
-  emptyBox: {
+  emptyCard: {
     backgroundColor: T.white,
     borderRadius: 24,
-    padding: 30,
+    padding: 28,
     alignItems: 'center',
     borderWidth: 2,
     borderColor: T.slate,
     ...TravelTheme.shadows.popMd,
-  },
-  emptyIconCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: T.mint,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...TravelTheme.shadows.popSm,
   },
   emptyTitle: {
     fontSize: 18,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    marginTop: 12,
+    marginTop: 14,
   },
   emptySub: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
     textAlign: 'center',
     marginTop: 4,
-    lineHeight: 18,
+    lineHeight: 19,
   },
-  savedCard: {
+  savedRowCard: {
     flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: T.white,
     borderRadius: 22,
     padding: 15,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 10,
-    alignItems: 'center',
-    ...TravelTheme.shadows.popMd,
+    ...TravelTheme.shadows.popSm,
   },
-  savedPhraseText: {
-    fontSize: 15.5,
+  savedOriginal: {
+    fontSize: 16,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  savedTranslation: {
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+  savedTranslated: {
+    fontSize: 13.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slateSubtle,
     marginTop: 2,
   },
-  savedPronunciation: {
-    fontSize: 11.5,
+  savedPhonetic: {
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateMuted,
     marginTop: 2,
   },
-  savedActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  savedIconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
-  },
-  modalOverlay: {
+  modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(30, 41, 59, 0.55)',
+    backgroundColor: 'rgba(30, 41, 59, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
-  langPickerContainer: {
+  pickerDialog: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: T.cream,
+    backgroundColor: T.white,
     borderRadius: 26,
     borderWidth: 2.5,
     borderColor: T.slate,
     padding: 18,
     ...TravelTheme.shadows.popLg,
   },
-  langPickerHeader: {
+  pickerHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
-    paddingBottom: 10,
+    paddingBottom: 12,
+    marginBottom: 10,
     borderBottomWidth: 2,
     borderBottomColor: T.slate,
   },
-  globeBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: T.mint,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  langPickerTitle: {
-    fontSize: 17,
+  pickerTitle: {
+    fontSize: 18,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  langModalItem: {
+  pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 11,
     paddingHorizontal: 12,
     borderRadius: 16,
-    marginBottom: 6,
-    backgroundColor: T.white,
+    marginBottom: 5,
     borderWidth: 1.5,
-    borderColor: T.slateLine,
+    borderColor: 'transparent',
   },
-  langModalItemActive: {
+  pickerRowActive: {
     backgroundColor: T.yellow,
-    borderWidth: 2,
     borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
   },
-  langModalFlag: {
-    fontSize: 22,
-  },
-  langModalName: {
-    fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+  pickerLangName: {
+    fontSize: 14.5,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  langModalNameActive: {
-    fontFamily: 'Outfit_800ExtraBold',
-  },
-  langModalSub: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
+  pickerLangNative: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateSubtle,
   },
-  checkCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: T.mint,
-    borderWidth: 1.5,
+  webcamDialog: {
+    width: '100%',
+    maxWidth: 460,
+    backgroundColor: T.white,
+    borderRadius: 26,
+    borderWidth: 2.5,
     borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 18,
+    ...TravelTheme.shadows.popLg,
+  },
+  webcamVideoBox: {
+    width: '100%',
+    height: 260,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: T.slate,
+    backgroundColor: T.slate,
   },
 });

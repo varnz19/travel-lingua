@@ -12,16 +12,20 @@ interface AnimatedPressableProps {
   disabled?: boolean;
 }
 
+/**
+ * Tactile Playful Geometric pressable: physically snaps into its hard-offset pop shadow
+ * (2px X/Y translation) and springs back with crisp bounce.
+ */
 export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
   children,
   onPress,
   style,
-  scaleTo = 0.98,
+  scaleTo = 0.985,
   enableHaptic = true,
   disabled = false,
 }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const translateAnim = useRef(new Animated.Value(0)).current;
+  const offsetAnim = useRef(new Animated.Value(0)).current;
 
   const handlePressIn = () => {
     if (disabled) return;
@@ -30,14 +34,14 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
       Animated.spring(scaleAnim, {
         toValue: scaleTo,
         useNativeDriver: true,
-        speed: 45,
-        bounciness: 6,
+        speed: 55,
+        bounciness: 4,
       }),
-      Animated.spring(translateAnim, {
+      Animated.spring(offsetAnim, {
         toValue: 2,
         useNativeDriver: true,
-        speed: 50,
-        bounciness: 4,
+        speed: 60,
+        bounciness: 2,
       }),
     ]).start();
   };
@@ -48,14 +52,14 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
       Animated.spring(scaleAnim, {
         toValue: 1,
         useNativeDriver: true,
-        speed: 28,
-        bounciness: 11,
+        speed: 32,
+        bounciness: 10,
       }),
-      Animated.spring(translateAnim, {
+      Animated.spring(offsetAnim, {
         toValue: 0,
         useNativeDriver: true,
-        speed: 28,
-        bounciness: 11,
+        speed: 32,
+        bounciness: 10,
       }),
     ]).start();
   };
@@ -72,8 +76,8 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
           style,
           {
             transform: [
-              { translateX: translateAnim },
-              { translateY: translateAnim },
+              { translateX: offsetAnim },
+              { translateY: offsetAnim },
               { scale: scaleAnim },
             ],
           },

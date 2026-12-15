@@ -1,21 +1,29 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform, ViewStyle, StyleProp } from 'react-native';
+import {
+  Platform,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
+import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 import { TravelTheme } from '../constants/TravelTheme';
 
 const T = TravelTheme.colors;
 
-export function GeometricCanvas({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  return (
-    <View style={[styles.canvas, style]}>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <View style={styles.topRightCircle} />
-        <View style={styles.topLeftDiamond} />
-        <View style={styles.midRightPill} />
-        <View style={styles.bottomLeftHalf} />
-      </View>
-      {children}
-    </View>
-  );
+/**
+ * Pure White (#FFFFFF) Playful Geometric artboard with subtle architectural dot-grid.
+ * No sloppy random blobs floating over text—clean grid discipline!
+ */
+export function GeometricCanvas({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.canvas, style]}>{children}</View>;
 }
 
 interface StickerBadgeProps {
@@ -27,56 +35,225 @@ interface StickerBadgeProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/**
+ * Tactile die-cut pill badge with 2px Slate stroke and crisp 2px hard shadow.
+ */
 export function StickerBadge({
   label,
   bg = T.yellow,
   textColor = T.slate,
-  tilt = -2,
+  tilt = 0,
   icon,
   style,
 }: StickerBadgeProps) {
+  const isDark = bg === T.violet || bg === T.slate;
+  const resolvedColor = isDark ? '#FFFFFF' : textColor;
+
   return (
     <View
       style={[
         styles.sticker,
         {
           backgroundColor: bg,
-          transform: [{ rotate: `${tilt}deg` }],
+          transform: tilt ? [{ rotate: `${tilt}deg` }] : [],
         },
         style,
       ]}
     >
       {icon}
-      <Text style={[styles.stickerText, { color: textColor }]}>{label}</Text>
+      <Text style={[styles.stickerText, { color: resolvedColor }]}>{label}</Text>
     </View>
   );
 }
 
-export function GeoDecorator({ variant = 'hero' }: { variant?: 'hero' | 'auth' | 'card' }) {
+/**
+ * Bespoke Bauhaus / Memphis SVG vector artwork clusters for Hero posters & auth headers.
+ * Designed with intentional geometric composition ("Stable grid, wild decoration").
+ */
+export function GeoDecorator({
+  variant = 'hero',
+}: {
+  variant?: 'hero' | 'learn' | 'auth' | 'card';
+}) {
   if (variant === 'auth') {
     return (
-      <View pointerEvents="none" style={styles.authGeoWrap}>
-        <View style={[styles.geoShapeCircle, { backgroundColor: T.yellow, top: -6, left: 18 }]} />
-        <View style={[styles.geoShapeDiamond, { backgroundColor: T.pink, top: 8, right: 22 }]} />
-        <View style={[styles.geoShapePill, { backgroundColor: T.mint, bottom: -4, right: 44 }]} />
+      <View pointerEvents="none" style={styles.authSvgWrap}>
+        <Svg width={220} height={64} viewBox="0 0 220 64">
+          {/* Left Sunny Yellow Starburst / 4-Point Geometric Star */}
+          <Path
+            d="M24 8 L28 20 L40 24 L28 28 L24 40 L20 28 L8 24 L20 20 Z"
+            fill={T.yellow}
+            stroke={T.slate}
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+          {/* Right Mint Bauhaus Half-Arch */}
+          <Path
+            d="M184 14 A16 16 0 0 1 216 14 Z"
+            fill={T.mint}
+            stroke={T.slate}
+            strokeWidth={2}
+          />
+          {/* Small Pink Geometric Dot */}
+          <Circle
+            cx={176}
+            cy={42}
+            r={6}
+            fill={T.pink}
+            stroke={T.slate}
+            strokeWidth={2}
+          />
+        </Svg>
+      </View>
+    );
+  }
+
+  if (variant === 'learn') {
+    return (
+      <View pointerEvents="none" style={styles.heroSvgCorner}>
+        <Svg width={136} height={136} viewBox="0 0 136 136">
+          {/* Quarter Sun Circle in Top-Right */}
+          <Circle
+            cx={118}
+            cy={18}
+            r={44}
+            fill={T.yellow}
+            stroke={T.slate}
+            strokeWidth={2}
+          />
+          {/* Mint Bauhaus Pill */}
+          <Rect
+            x={72}
+            y={74}
+            width={46}
+            height={20}
+            rx={10}
+            transform="rotate(-18 95 84)"
+            fill={T.mint}
+            stroke={T.slate}
+            strokeWidth={2}
+          />
+          {/* Crisp 4-Point Star */}
+          <Path
+            d="M56 26 L59 34 L67 37 L59 40 L56 48 L53 40 L45 37 L53 34 Z"
+            fill={T.pink}
+            stroke={T.slate}
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+        </Svg>
       </View>
     );
   }
 
   if (variant === 'card') {
     return (
-      <View pointerEvents="none" style={styles.cardGeoWrap}>
-        <View style={[styles.geoSmallCircle, { backgroundColor: T.yellow }]} />
-        <View style={[styles.geoSmallSquare, { backgroundColor: T.pink }]} />
+      <View pointerEvents="none" style={styles.cardMiniSvg}>
+        <Svg width={44} height={24} viewBox="0 0 44 24">
+          <Circle cx={12} cy={12} r={6} fill={T.yellow} stroke={T.slate} strokeWidth={1.8} />
+          <Polygon
+            points="32,5 39,18 25,18"
+            fill={T.mint}
+            stroke={T.slate}
+            strokeWidth={1.8}
+            strokeLinejoin="round"
+          />
+        </Svg>
       </View>
     );
   }
 
+  // Default 'hero' Bauhaus Travel Stamp Composition
   return (
-    <View pointerEvents="none" style={styles.heroGeoWrap}>
-      <View style={styles.heroBigCircle} />
-      <View style={styles.heroDiamond} />
-      <View style={styles.heroMintDot} />
+    <View pointerEvents="none" style={styles.heroSvgCorner}>
+      <Svg width={148} height={148} viewBox="0 0 148 148">
+        {/* Large Sunny Yellow Circle */}
+        <Circle
+          cx={124}
+          cy={24}
+          r={48}
+          fill={T.yellow}
+          stroke={T.slate}
+          strokeWidth={2}
+        />
+        {/* Concentric Inner Pink Dot */}
+        <Circle
+          cx={122}
+          cy={26}
+          r={18}
+          fill={T.pink}
+          stroke={T.slate}
+          strokeWidth={2}
+        />
+        {/* Mint Rotated Diamond */}
+        <Rect
+          x={86}
+          y={82}
+          width={24}
+          height={24}
+          rx={6}
+          transform="rotate(24 98 94)"
+          fill={T.mint}
+          stroke={T.slate}
+          strokeWidth={2}
+        />
+        {/* Crisp White 4-point Star */}
+        <Path
+          d="M58 32 L61 40 L69 43 L61 46 L58 54 L55 46 L47 43 L55 40 Z"
+          fill="#FFFFFF"
+          stroke={T.slate}
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
+  );
+}
+
+/**
+ * Distinct Geometric Shape Tile (Circle, Rounded Square, Diamond-Tilt, Arch)
+ * so unit icons and tool icons feel crafted like geometric building blocks.
+ */
+export function GeometricBadgeTile({
+  index = 0,
+  size = 48,
+  children,
+}: {
+  index?: number;
+  size?: number;
+  children: React.ReactNode;
+}) {
+  const palette = [T.yellow, T.mint, T.pink, T.violetSoft];
+  const bg = palette[index % palette.length];
+  const shapeIndex = index % 4;
+
+  const radius =
+    shapeIndex === 0
+      ? size / 2 // Circle
+      : shapeIndex === 1
+      ? 14 // Crisp Squircle
+      : shapeIndex === 2
+      ? 16 // Tilted Geometric Tile
+      : 18; // Arch-Pill
+
+  const tilt = shapeIndex === 2 ? '-4deg' : '0deg';
+
+  return (
+    <View
+      style={[
+        styles.badgeTileBase,
+        {
+          width: size,
+          height: size,
+          borderRadius: radius,
+          backgroundColor: bg,
+          transform: [{ rotate: tilt }],
+        },
+      ]}
+    >
+      <View style={shapeIndex === 2 ? { transform: [{ rotate: '4deg' }] } : undefined}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -86,56 +263,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: T.white,
     position: 'relative',
-  },
-  topRightCircle: {
-    position: 'absolute',
-    top: -36,
-    right: -28,
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    backgroundColor: T.yellowSoft,
-    borderWidth: 2,
-    borderColor: T.slate,
-    opacity: 0.65,
-  },
-  topLeftDiamond: {
-    position: 'absolute',
-    top: 90,
-    left: -18,
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: T.pinkSoft,
-    borderWidth: 2,
-    borderColor: T.slate,
-    transform: [{ rotate: '22deg' }],
-    opacity: 0.6,
-  },
-  midRightPill: {
-    position: 'absolute',
-    top: '46%',
-    right: -20,
-    width: 48,
-    height: 22,
-    borderRadius: 999,
-    backgroundColor: T.mintSoft,
-    borderWidth: 2,
-    borderColor: T.slate,
-    transform: [{ rotate: '-18deg' }],
-    opacity: 0.65,
-  },
-  bottomLeftHalf: {
-    position: 'absolute',
-    bottom: 110,
-    left: -26,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: T.violetSoft,
-    borderWidth: 2,
-    borderColor: T.slate,
-    opacity: 0.6,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage: 'radial-gradient(#E2E8F0 1.25px, transparent 1.25px)',
+          backgroundSize: '22px 22px',
+        } as any)
+      : {}),
   },
   sticker: {
     flexDirection: 'row',
@@ -147,101 +280,34 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: T.slate,
     gap: 5,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
   stickerText: {
     fontFamily: 'Outfit_800ExtraBold',
-    fontSize: 10,
-    letterSpacing: 0.8,
+    fontSize: 10.5,
+    letterSpacing: 0.7,
     textTransform: 'uppercase',
   },
-  authGeoWrap: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  geoShapeCircle: {
+  heroSvgCorner: {
     position: 'absolute',
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    top: 0,
+    right: 0,
+  },
+  authSvgWrap: {
+    position: 'absolute',
+    top: 0,
+    alignSelf: 'center',
+  },
+  cardMiniSvg: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+  },
+  badgeTileBase: {
     borderWidth: 2,
     borderColor: T.slate,
-  },
-  geoShapeDiamond: {
-    position: 'absolute',
-    width: 18,
-    height: 18,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: T.slate,
-    transform: [{ rotate: '45deg' }],
-  },
-  geoShapePill: {
-    position: 'absolute',
-    width: 28,
-    height: 12,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-    transform: [{ rotate: '-12deg' }],
-  },
-  cardGeoWrap: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    flexDirection: 'row',
-    gap: 6,
-  },
-  geoSmallCircle: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-  },
-  geoSmallSquare: {
-    width: 10,
-    height: 10,
-    borderRadius: 2,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    transform: [{ rotate: '20deg' }],
-  },
-  heroGeoWrap: {
-    ...StyleSheet.absoluteFillObject,
-    overflow: 'hidden',
-  },
-  heroBigCircle: {
-    position: 'absolute',
-    right: -28,
-    top: -28,
-    width: 116,
-    height: 116,
-    borderRadius: 58,
-    backgroundColor: T.yellow,
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  heroDiamond: {
-    position: 'absolute',
-    right: 76,
-    bottom: 54,
-    width: 26,
-    height: 26,
-    borderRadius: 6,
-    backgroundColor: T.pink,
-    borderWidth: 2,
-    borderColor: T.slate,
-    transform: [{ rotate: '28deg' }],
-  },
-  heroMintDot: {
-    position: 'absolute',
-    right: 22,
-    bottom: 66,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: T.mint,
-    borderWidth: 2,
-    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...TravelTheme.shadows.popXs,
   },
 });

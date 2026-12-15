@@ -1,43 +1,46 @@
 import React, { useContext, useState } from 'react';
 import {
-  StyleSheet,
-  Text,
-  View,
+  Alert,
+  Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
-  TouchableOpacity,
-  Modal,
+  StyleSheet,
+  Text,
   TextInput,
-  Platform,
-  Alert,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import {
+  Award,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Edit3,
+  Flame,
+  Globe,
+  LogOut,
+  Luggage,
+  MapPin,
+  User,
+  X,
+  Zap,
+} from 'lucide-react-native';
 import { ProfileContext } from '../../context/ProfileContext';
 import { TravelTheme } from '../../constants/TravelTheme';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { GeometricCanvas, StickerBadge } from '../../components/GeometricShapes';
-import { HapticsManager } from '../../utils/HapticsManager';
 import {
-  User,
-  Calendar,
-  LogOut,
-  ChevronRight,
-  ChevronDown,
-  ChevronUp,
-  Sparkles,
-  CheckCircle2,
-  AlertCircle,
-  X,
-  MapPin,
-  Luggage,
-  Edit3,
-  Save,
-  Globe,
-  Award,
-} from 'lucide-react-native';
+  GeometricBadgeTile,
+  GeometricCanvas,
+  StickerBadge,
+} from '../../components/GeometricShapes';
+import { HapticsManager } from '../../utils/HapticsManager';
 
 const T = TravelTheme.colors;
-const CONFETTI_TILES = [T.yellowSoft, T.mintSoft, T.pinkSoft, T.violetSoft];
 
 const TRIP_STYLES = [
   'Tourism & Vacation',
@@ -55,6 +58,9 @@ export default function ProfileScreen() {
     username,
     email,
     trip,
+    xp = 0,
+    streak = 0,
+    lessonsCompleted = 0,
     learningLanguage,
     practicedPhrases = {},
     getDaysUntilDeparture,
@@ -71,11 +77,15 @@ export default function ProfileScreen() {
 
   const [editName, setEditName] = useState(name || 'Traveler');
   const [editUsername, setEditUsername] = useState(username || 'traveler');
-  const [editDestination, setEditDestination] = useState(trip?.destination || 'Tokyo, Japan');
+  const [editDestination, setEditDestination] = useState(
+    trip?.destination || 'Tokyo, Japan'
+  );
   const [editDepartureDate, setEditDepartureDate] = useState(
     trip?.departureDate || '2026-08-25'
   );
-  const [editTripType, setEditTripType] = useState(trip?.purpose || 'Tourism & Vacation');
+  const [editTripType, setEditTripType] = useState(
+    trip?.purpose || 'Tourism & Vacation'
+  );
   const [editLanguage, setEditLanguage] = useState(learningLanguage || 'Japanese');
 
   const daysRemaining = getDaysUntilDeparture();
@@ -87,14 +97,13 @@ export default function ProfileScreen() {
   const totalScenarios = scenarios.length;
   const readinessPercentage = Math.round((readyCount / totalScenarios) * 100);
 
-  const getReadinessGrade = (pct: number) => {
-    if (pct >= 85) return { grade: 'GRADE A', label: 'Flight Ready', bg: T.mint };
-    if (pct >= 65) return { grade: 'GRADE B', label: 'Well Prepared', bg: T.yellow };
-    if (pct >= 45) return { grade: 'GRADE C', label: 'Getting Ready', bg: T.pink };
-    return { grade: 'GRADE D', label: 'Needs Practice', bg: T.yellow };
+  const getReadinessStatus = (pct: number) => {
+    if (pct >= 80) return { label: 'FLIGHT READY', bg: T.mint };
+    if (pct >= 50) return { label: 'ON TRACK', bg: T.yellow };
+    return { label: 'GETTING STARTED', bg: T.pink };
   };
 
-  const readinessGrade = getReadinessGrade(readinessPercentage);
+  const readinessStatus = getReadinessStatus(readinessPercentage);
 
   const handleOpenEdit = () => {
     HapticsManager.light();
@@ -128,7 +137,7 @@ export default function ProfileScreen() {
 
     setShowEditModal(false);
     if (Platform.OS !== 'web') {
-      Alert.alert('Updated', 'Your traveler profile and trip settings have been saved.');
+      Alert.alert('Saved', 'Your profile and trip details have been updated.');
     }
   };
 
@@ -141,35 +150,31 @@ export default function ProfileScreen() {
   const milestonesList = [
     {
       id: 'b1',
-      title: 'First Steps',
-      desc: 'Practiced 1st phrase',
+      title: 'First Phrase',
+      desc: 'Completed initial practice',
       icon: '👣',
       unlocked: totalPracticedCount > 0,
-      bg: T.yellowSoft,
     },
     {
       id: 'b2',
-      title: 'Destination Ready',
-      desc: 'Trip details planned',
+      title: 'Itinerary Set',
+      desc: 'Configured trip details',
       icon: '🇯🇵',
       unlocked: !!trip?.destination,
-      bg: T.mintSoft,
     },
     {
       id: 'b3',
-      title: 'Dining Master',
-      desc: 'Practiced food phrases',
+      title: 'Table Ready',
+      desc: 'Practiced 3+ dining phrases',
       icon: '🍜',
       unlocked: totalPracticedCount >= 3,
-      bg: T.pinkSoft,
     },
     {
       id: 'b4',
-      title: 'Polyglot Voyager',
-      desc: 'Active language learner',
+      title: 'Confident Flyer',
+      desc: 'Practiced 5+ core expressions',
       icon: '✈️',
       unlocked: totalPracticedCount >= 5,
-      bg: T.violetSoft,
     },
   ];
 
@@ -177,27 +182,48 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.safeArea}>
       <GeometricCanvas>
         <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-          <View style={styles.profileHeader}>
-            <View style={styles.profileHeaderStrip} />
-            <View style={styles.avatarBox}>
-              <User size={28} color={T.slate} strokeWidth={2.5} />
+          {/* ── Traveler Identity Card ── */}
+          <View style={styles.identityCard}>
+            <GeometricBadgeTile index={0} size={54}>
+              <User size={25} color={T.slate} strokeWidth={2.5} />
+            </GeometricBadgeTile>
+            <View style={{ flex: 1, paddingHorizontal: 14 }}>
+              <Text style={styles.userName}>{name || username || 'Traveler'}</Text>
+              <Text style={styles.userEmail}>{email || 'Traveler account'}</Text>
             </View>
-            <View style={{ flex: 1, paddingLeft: 14 }}>
-              <Text style={styles.profileName}>{name || username || 'Traveler'}</Text>
-              <Text style={styles.profileEmail}>{email || 'Signed in traveler'}</Text>
-            </View>
-            <TouchableOpacity style={styles.editIconBtn} onPress={handleOpenEdit}>
-              <Edit3 size={16} color={T.slate} strokeWidth={2.5} />
+            <TouchableOpacity style={styles.editCircleBtn} onPress={handleOpenEdit}>
+              <Edit3 size={15} color={T.slate} strokeWidth={2.5} />
             </TouchableOpacity>
           </View>
 
+          {/* ── 3-Stat Bento Strip ── */}
+          <View style={styles.statsBentoRow}>
+            <View style={[styles.statBentoTile, { backgroundColor: T.yellowSoft }]}>
+              <Flame size={16} color={T.slate} strokeWidth={2.5} />
+              <Text style={styles.statVal}>{streak}</Text>
+              <Text style={styles.statLabel}>STREAK</Text>
+            </View>
+
+            <View style={[styles.statBentoTile, { backgroundColor: T.violetSoft }]}>
+              <Zap size={16} color={T.slate} strokeWidth={2.5} />
+              <Text style={styles.statVal}>{xp}</Text>
+              <Text style={styles.statLabel}>TOTAL XP</Text>
+            </View>
+
+            <View style={[styles.statBentoTile, { backgroundColor: T.mintSoft }]}>
+              <Award size={16} color={T.slate} strokeWidth={2.5} />
+              <Text style={styles.statVal}>{lessonsCompleted}</Text>
+              <Text style={styles.statLabel}>LESSONS</Text>
+            </View>
+          </View>
+
+          {/* ── Travel Readiness Card ── */}
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Travel Readiness</Text>
+            <Text style={styles.sectionHeading}>Travel Readiness</Text>
             <StickerBadge
-              label={`${readinessGrade.grade} • ${readinessGrade.label}`}
-              bg={readinessGrade.bg}
-              tilt={1.5}
-              icon={<Award size={11} color={T.slate} strokeWidth={2.5} />}
+              label={readinessStatus.label}
+              bg={readinessStatus.bg}
+              tilt={1}
             />
           </View>
 
@@ -208,67 +234,42 @@ export default function ProfileScreen() {
               setShowReadinessModal(true);
             }}
           >
-            <View style={styles.readinessTopRow}>
-              <View style={styles.readinessScoreBox}>
-                <Text style={styles.readinessScoreNum}>{readinessPercentage}%</Text>
-                <Text style={styles.readinessScoreSub}>READY</Text>
+            <View style={styles.readinessTop}>
+              <View style={styles.pctStamp}>
+                <Text style={styles.readinessBigPct}>{readinessPercentage}%</Text>
               </View>
-              <View style={styles.readinessMeta}>
-                <Text style={styles.readinessMetaTitle}>
-                  {readyCount} of {totalScenarios} Categories Mastered
+              <View style={{ flex: 1, paddingHorizontal: 14 }}>
+                <Text style={styles.readinessTitle}>
+                  {readyCount} of {totalScenarios} situations ready
                 </Text>
-                <Text style={styles.readinessMetaSub}>
-                  Phrase coverage & native pronunciation scores
+                <Text style={styles.readinessSub}>
+                  Tap to inspect category mastery & offline audio
                 </Text>
               </View>
-              <View style={styles.chevronDot}>
-                <ChevronRight size={16} color="#FFFFFF" strokeWidth={2.8} />
+              <View style={styles.goDotDark}>
+                <ChevronRight size={15} color="#FFFFFF" strokeWidth={2.8} />
               </View>
             </View>
 
-            <View style={styles.progressMeterTrack}>
+            <View style={styles.meterTrack}>
               <View
                 style={[
-                  styles.progressMeterFill,
-                  { width: `${Math.max(6, readinessPercentage)}%` },
+                  styles.meterFill,
+                  { width: `${Math.max(8, readinessPercentage)}%` },
                 ]}
               />
             </View>
-
-            <View style={styles.scenarioGrid}>
-              {scenarios.map((sc: any) => (
-                <View
-                  key={sc.key}
-                  style={[
-                    styles.scenarioMiniCard,
-                    sc.ready ? styles.scenarioMiniCardReady : styles.scenarioMiniCardWarn,
-                  ]}
-                >
-                  <View style={styles.scenarioMiniHeader}>
-                    <Text style={styles.scenarioMiniIcon}>{sc.icon}</Text>
-                    {sc.ready ? (
-                      <CheckCircle2 size={14} color={T.slate} strokeWidth={2.6} />
-                    ) : (
-                      <AlertCircle size={14} color={T.slate} strokeWidth={2.6} />
-                    )}
-                  </View>
-                  <Text style={styles.scenarioMiniTitle} numberOfLines={1}>
-                    {sc.title.split('&')[0].trim()}
-                  </Text>
-                  <Text style={styles.scenarioMiniSub}>{sc.statusText}</Text>
-                </View>
-              ))}
-            </View>
           </AnimatedPressable>
 
+          {/* ── Active Trip Details ── */}
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Active Trip Profile</Text>
-            <TouchableOpacity style={styles.editPillBtn} onPress={handleOpenEdit}>
-              <Text style={styles.editLinkText}>Edit Trip</Text>
+            <Text style={styles.sectionHeading}>Trip Itinerary</Text>
+            <TouchableOpacity style={styles.editMiniPill} onPress={handleOpenEdit}>
+              <Text style={styles.editMiniText}>Edit Trip</Text>
             </TouchableOpacity>
           </View>
 
-          <View style={styles.card}>
+          <View style={styles.infoListCard}>
             {[
               {
                 icon: <MapPin size={15} color={T.slate} strokeWidth={2.5} />,
@@ -285,7 +286,7 @@ export default function ProfileScreen() {
               {
                 icon: <Luggage size={15} color={T.slate} strokeWidth={2.5} />,
                 bg: T.mintSoft,
-                label: 'Trip Style',
+                label: 'Style',
                 value: trip?.purpose || 'Tourism & Vacation',
               },
               {
@@ -295,8 +296,14 @@ export default function ProfileScreen() {
                 value: learningLanguage || 'Japanese',
               },
             ].map((row, idx) => (
-              <View key={idx} style={styles.infoRow}>
-                <View style={[styles.infoIconChip, { backgroundColor: row.bg }]}>
+              <View
+                key={row.label}
+                style={[
+                  styles.infoRow,
+                  idx < 3 && { borderBottomWidth: 1.5, borderBottomColor: '#E2E8F0' },
+                ]}
+              >
+                <View style={[styles.infoIconBox, { backgroundColor: row.bg }]}>
                   {row.icon}
                 </View>
                 <Text style={styles.infoLabel}>{row.label}</Text>
@@ -307,131 +314,132 @@ export default function ProfileScreen() {
             ))}
           </View>
 
+          {/* ── Trip Recap Link ── */}
           <AnimatedPressable
-            style={styles.recapBannerCard}
+            style={styles.recapRowCard}
             onPress={() => {
-              HapticsManager.medium();
+              HapticsManager.light();
               setShowRecapModal(true);
             }}
           >
-            <View style={styles.recapIconBox}>
-              <Sparkles size={19} color={T.slate} strokeWidth={2.5} />
-            </View>
-            <View style={{ flex: 1, paddingHorizontal: 12 }}>
-              <Text style={styles.recapBannerTitle}>
-                {isTripEnded ? '🎉 Trip Recap Available' : '✈️ Post-Trip Recap'}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.recapTitle}>
+                {isTripEnded ? 'Trip Summary Ready' : 'Preparation Summary'}
               </Text>
-              <Text style={styles.recapBannerSub}>
-                Review phrases used vs. prepared for {trip?.destination || 'Japan'}.
+              <Text style={styles.recapSub}>
+                Review phrases practiced for {trip?.destination || 'Japan'}
               </Text>
             </View>
-            <View style={styles.recapArrowDot}>
-              <ChevronRight size={15} color={T.slate} strokeWidth={2.8} />
+            <View style={styles.goDotDark}>
+              <ChevronRight size={15} color="#FFFFFF" strokeWidth={2.8} />
             </View>
           </AnimatedPressable>
 
-          <View style={styles.badgeSectionHeader}>
-            <Text style={styles.sectionTitle}>Travel Milestones</Text>
+          {/* ── Milestones ── */}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionHeading}>Milestones</Text>
             <TouchableOpacity
-              style={styles.expandToggleBtn}
+              style={styles.editMiniPill}
               onPress={() => {
                 HapticsManager.light();
                 setBadgesExpanded(!badgesExpanded);
               }}
             >
-              <Text style={styles.expandToggleText}>
-                {badgesExpanded ? 'Collapse' : 'Show All'}
+              <Text style={styles.editMiniText}>
+                {badgesExpanded ? 'Less' : 'View All'}
               </Text>
               {badgesExpanded ? (
-                <ChevronUp size={14} color={T.slate} strokeWidth={2.6} />
+                <ChevronUp size={13} color={T.slate} strokeWidth={2.6} />
               ) : (
-                <ChevronDown size={14} color={T.slate} strokeWidth={2.6} />
+                <ChevronDown size={13} color={T.slate} strokeWidth={2.6} />
               )}
             </TouchableOpacity>
           </View>
 
-          <View style={styles.badgeGrid}>
-            {(badgesExpanded ? milestonesList : milestonesList.slice(0, 2)).map((b) => (
-              <AnimatedPressable
-                key={b.id}
-                style={[
-                  styles.badgeCard,
-                  { backgroundColor: b.bg },
-                  !b.unlocked && styles.badgeLocked,
-                ]}
-              >
-                <View style={styles.badgeEmojiCircle}>
-                  <Text style={styles.badgeIcon}>{b.icon}</Text>
+          <View style={styles.milestonesGrid}>
+            {(badgesExpanded ? milestonesList : milestonesList.slice(0, 2)).map(
+              (b, idx) => (
+                <View
+                  key={b.id}
+                  style={[
+                    styles.milestoneCard,
+                    !b.unlocked && { opacity: 0.55 },
+                  ]}
+                >
+                  <GeometricBadgeTile index={idx} size={42}>
+                    <Text style={{ fontSize: 19 }}>{b.icon}</Text>
+                  </GeometricBadgeTile>
+                  <Text style={styles.milestoneTitle}>{b.title}</Text>
+                  <Text style={styles.milestoneDesc}>{b.desc}</Text>
                 </View>
-                <Text style={styles.badgeTitle}>{b.title}</Text>
-                <Text style={styles.badgeDesc}>{b.desc}</Text>
-              </AnimatedPressable>
-            ))}
+              )
+            )}
           </View>
 
           <AnimatedPressable style={styles.logoutBtn} onPress={handleLogout}>
             <LogOut size={16} color={T.slate} strokeWidth={2.5} />
-            <Text style={styles.logoutText}>Log Out of Account</Text>
+            <Text style={styles.logoutText}>Sign Out</Text>
           </AnimatedPressable>
         </ScrollView>
 
+        {/* ── Edit Profile Sheet ── */}
         <Modal
           visible={showEditModal}
           animationType="slide"
           transparent
           onRequestClose={() => setShowEditModal(false)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Edit Traveler Profile</Text>
+          <View style={styles.sheetOverlay}>
+            <View style={styles.sheetContainer}>
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>Edit Profile & Trip</Text>
                 <TouchableOpacity
-                  style={styles.closeModalCircle}
+                  style={styles.closeBtn}
                   onPress={() => setShowEditModal(false)}
                 >
-                  <X size={18} color={T.slate} strokeWidth={2.6} />
+                  <X size={17} color={T.slate} strokeWidth={2.6} />
                 </TouchableOpacity>
               </View>
 
               <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 14 }}>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>FULL NAME</Text>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>FULL NAME</Text>
                   <TextInput
-                    style={styles.textInput}
+                    style={styles.fieldInput}
                     value={editName}
                     onChangeText={setEditName}
-                    placeholder="Sarah Jenkins"
+                    placeholder="Your name"
                     placeholderTextColor={T.slateMuted}
                   />
                 </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>USERNAME</Text>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>USERNAME</Text>
                   <TextInput
-                    style={styles.textInput}
+                    style={styles.fieldInput}
                     value={editUsername}
                     onChangeText={setEditUsername}
-                    placeholder="sarahj"
+                    placeholder="username"
                     autoCapitalize="none"
                     placeholderTextColor={T.slateMuted}
                   />
                 </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>DESTINATION CITY / COUNTRY</Text>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>DESTINATION</Text>
                   <TextInput
-                    style={styles.textInput}
+                    style={styles.fieldInput}
                     value={editDestination}
                     onChangeText={setEditDestination}
-                    placeholder="e.g. Tokyo, Japan"
+                    placeholder="Tokyo, Japan"
                     placeholderTextColor={T.slateMuted}
                   />
                 </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>DEPARTURE DATE (YYYY-MM-DD)</Text>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>DEPARTURE DATE (YYYY-MM-DD)</Text>
                   <TextInput
-                    style={styles.textInput}
+                    style={styles.fieldInput}
                     value={editDepartureDate}
                     onChangeText={setEditDepartureDate}
                     placeholder="2026-08-25"
@@ -439,17 +447,17 @@ export default function ProfileScreen() {
                   />
                 </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>TRIP STYLE / PURPOSE</Text>
-                  <View style={styles.tripStylesRow}>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>TRIP STYLE</Text>
+                  <View style={styles.chipsWrap}>
                     {TRIP_STYLES.map((styleOption) => {
                       const isSelected = editTripType === styleOption;
                       return (
                         <TouchableOpacity
                           key={styleOption}
                           style={[
-                            styles.tripStyleChip,
-                            isSelected && styles.tripStyleChipSelected,
+                            styles.styleChip,
+                            isSelected && styles.styleChipSelected,
                           ]}
                           onPress={() => {
                             HapticsManager.light();
@@ -458,8 +466,8 @@ export default function ProfileScreen() {
                         >
                           <Text
                             style={[
-                              styles.tripStyleChipText,
-                              isSelected && styles.tripStyleChipTextSelected,
+                              styles.styleChipText,
+                              isSelected && styles.styleChipTextSelected,
                             ]}
                           >
                             {styleOption}
@@ -468,78 +476,62 @@ export default function ProfileScreen() {
                       );
                     })}
                   </View>
-                  <TextInput
-                    style={[styles.textInput, { marginTop: 10 }]}
-                    value={editTripType}
-                    onChangeText={setEditTripType}
-                    placeholder="Or type custom trip style..."
-                    placeholderTextColor={T.slateMuted}
-                  />
                 </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>TARGET LANGUAGE</Text>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>LEARNING LANGUAGE</Text>
                   <TextInput
-                    style={styles.textInput}
+                    style={styles.fieldInput}
                     value={editLanguage}
                     onChangeText={setEditLanguage}
-                    placeholder="e.g. Japanese"
+                    placeholder="Japanese"
                     placeholderTextColor={T.slateMuted}
                   />
                 </View>
               </ScrollView>
 
-              <AnimatedPressable style={styles.modalSaveBtn} onPress={handleSaveProfile}>
-                <Save size={16} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 8 }} />
-                <Text style={styles.modalSaveBtnText}>Save Changes</Text>
+              <AnimatedPressable style={styles.savePrimaryBtn} onPress={handleSaveProfile}>
+                <Check size={17} color="#FFFFFF" strokeWidth={2.7} />
+                <Text style={styles.savePrimaryText}>Save Changes</Text>
               </AnimatedPressable>
             </View>
           </View>
         </Modal>
 
+        {/* ── Readiness Breakdown Sheet ── */}
         <Modal
           visible={showReadinessModal}
           animationType="slide"
           transparent
           onRequestClose={() => setShowReadinessModal(false)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Travel Readiness Audit</Text>
+          <View style={styles.sheetOverlay}>
+            <View style={styles.sheetContainer}>
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>Readiness Breakdown</Text>
                 <TouchableOpacity
-                  style={styles.closeModalCircle}
+                  style={styles.closeBtn}
                   onPress={() => setShowReadinessModal(false)}
                 >
-                  <X size={18} color={T.slate} strokeWidth={2.6} />
+                  <X size={17} color={T.slate} strokeWidth={2.6} />
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.modalSub}>
-                Evaluated across 8 essential travel categories for your trip to{' '}
-                {trip?.destination || 'Japan'}.
-              </Text>
-
-              <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 14 }}>
+              <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 12 }}>
                 {scenarios.map((sc: any, idx: number) => (
-                  <View key={sc.key} style={styles.scenarioDetailItem}>
-                    <View
-                      style={[
-                        styles.scenarioDetailEmojiBox,
-                        { backgroundColor: CONFETTI_TILES[idx % 4] },
-                      ]}
-                    >
-                      <Text style={styles.scenarioDetailIconBig}>{sc.icon}</Text>
-                    </View>
+                  <View key={sc.key} style={styles.auditRow}>
+                    <GeometricBadgeTile index={idx} size={40}>
+                      <Text style={{ fontSize: 17 }}>{sc.icon}</Text>
+                    </GeometricBadgeTile>
                     <View style={{ flex: 1, paddingHorizontal: 12 }}>
-                      <Text style={styles.scenarioDetailTitle}>{sc.title}</Text>
-                      <Text style={styles.scenarioDetailStatus}>
-                        {sc.statusText} • {sc.accuracy}% accuracy
+                      <Text style={styles.auditTitle}>{sc.title}</Text>
+                      <Text style={styles.auditSub}>
+                        {sc.statusText} · {sc.accuracy}% accuracy
                       </Text>
                     </View>
                     <TouchableOpacity
                       style={[
-                        styles.scenarioBadge,
+                        styles.auditPill,
                         sc.ready
                           ? { backgroundColor: T.mint }
                           : { backgroundColor: T.yellow },
@@ -549,111 +541,68 @@ export default function ProfileScreen() {
                         router.push('/(tabs)/survival' as any);
                       }}
                     >
-                      <Text style={styles.scenarioBadgeText}>
-                        {sc.ready ? 'Mastered' : 'Practice'}
+                      <Text style={styles.auditPillText}>
+                        {sc.ready ? 'Ready' : 'Practice'}
                       </Text>
                     </TouchableOpacity>
                   </View>
                 ))}
               </ScrollView>
-
-              <AnimatedPressable
-                style={styles.modalCloseBtn}
-                onPress={() => setShowReadinessModal(false)}
-              >
-                <Text style={styles.modalCloseBtnText}>Close Audit</Text>
-              </AnimatedPressable>
             </View>
           </View>
         </Modal>
 
+        {/* ── Prep Summary Sheet ── */}
         <Modal
           visible={showRecapModal}
           animationType="slide"
           transparent
           onRequestClose={() => setShowRecapModal(false)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>
-                  Post-Trip Recap: {trip?.destination || 'Japan'}
+          <View style={styles.sheetOverlay}>
+            <View style={styles.sheetContainer}>
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>
+                  Prep Summary · {trip?.destination || 'Japan'}
                 </Text>
                 <TouchableOpacity
-                  style={styles.closeModalCircle}
+                  style={styles.closeBtn}
                   onPress={() => setShowRecapModal(false)}
                 >
-                  <X size={18} color={T.slate} strokeWidth={2.6} />
+                  <X size={17} color={T.slate} strokeWidth={2.6} />
                 </TouchableOpacity>
               </View>
 
               <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 14 }}>
-                <View style={styles.recapInsightBox}>
-                  <Sparkles size={18} color={T.slate} strokeWidth={2.5} />
-                  <Text style={styles.recapInsightText}>
-                    💡 <Text style={{ fontFamily: 'Outfit_800ExtraBold' }}>Trip Insight:</Text>{' '}
-                    You practiced{' '}
-                    <Text style={{ fontFamily: 'Outfit_800ExtraBold' }}>
-                      Dining & Directions
-                    </Text>{' '}
-                    phrases most frequently during this trip prep window.
-                  </Text>
-                </View>
-
-                <View style={styles.recapStatsRow}>
-                  <View style={[styles.recapStatCard, { backgroundColor: T.yellowSoft }]}>
+                <View style={styles.recapStatsGrid}>
+                  <View style={[styles.recapStatBox, { backgroundColor: T.yellowSoft }]}>
                     <Text style={styles.recapStatNum}>{totalPracticedCount}</Text>
                     <Text style={styles.recapStatLabel}>Phrases Practiced</Text>
                   </View>
-                  <View style={[styles.recapStatCard, { backgroundColor: T.mintSoft }]}>
-                    <Text style={styles.recapStatNum}>12</Text>
-                    <Text style={styles.recapStatLabel}>Available in Phrasebook</Text>
+                  <View style={[styles.recapStatBox, { backgroundColor: T.mintSoft }]}>
+                    <Text style={styles.recapStatNum}>{lessonsCompleted}</Text>
+                    <Text style={styles.recapStatLabel}>Lessons Completed</Text>
                   </View>
                 </View>
 
-                <Text
-                  style={[styles.sectionTitle, { fontSize: 16, marginTop: 8, marginBottom: 10 }]}
-                >
-                  Prepared Phrases
+                <Text style={[styles.sectionHeading, { fontSize: 16, marginTop: 18 }]}>
+                  Essential Phrases Highlighted
                 </Text>
                 {[
-                  { text: 'Konnichiwa (Hello)', count: '5 times', category: 'Introduction' },
-                  {
-                    text: 'Mizu o kudasai (Water please)',
-                    count: '3 times',
-                    category: 'Food & Drinks',
-                  },
-                  {
-                    text: 'Eki wa doko desu ka? (Where is station?)',
-                    count: '4 times',
-                    category: 'Directions',
-                  },
-                  {
-                    text: 'Menyuu o onegaishimasu (Menu please)',
-                    count: '2 times',
-                    category: 'Restaurants',
-                  },
-                ].map((item, idx) => (
-                  <View key={idx} style={styles.recapItemRow}>
-                    <View style={styles.recapCheckDot}>
-                      <CheckCircle2 size={14} color={T.slate} strokeWidth={2.6} />
-                    </View>
+                  { text: 'Konnichiwa (Hello)', category: 'Introduction' },
+                  { text: 'Mizu o kudasai (Water, please)', category: 'Food & Drinks' },
+                  { text: 'Eki wa doko desu ka? (Where is the station?)', category: 'Transit' },
+                  { text: 'Okaikei o onegaishimasu (The check, please)', category: 'Dining' },
+                ].map((item) => (
+                  <View key={item.text} style={styles.recapListRow}>
+                    <CheckCircle2 size={16} color={T.slate} strokeWidth={2.6} />
                     <View style={{ flex: 1, paddingLeft: 10 }}>
-                      <Text style={styles.recapItemText}>{item.text}</Text>
-                      <Text style={styles.recapItemSub}>
-                        {item.category} • Practiced {item.count}
-                      </Text>
+                      <Text style={styles.auditTitle}>{item.text}</Text>
+                      <Text style={styles.auditSub}>{item.category}</Text>
                     </View>
                   </View>
                 ))}
               </ScrollView>
-
-              <AnimatedPressable
-                style={styles.modalCloseBtn}
-                onPress={() => setShowRecapModal(false)}
-              >
-                <Text style={styles.modalCloseBtnText}>Close Post-Trip Recap</Text>
-              </AnimatedPressable>
             </View>
           </View>
         </Modal>
@@ -665,92 +614,96 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: T.cream,
+    backgroundColor: T.white,
   },
   container: {
-    paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'ios' ? 14 : 22,
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 12 : 22,
     paddingBottom: 118,
   },
-  profileHeader: {
+  identityCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
     borderRadius: 24,
     padding: 16,
-    paddingTop: 22,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 20,
-    position: 'relative',
-    overflow: 'hidden',
+    marginBottom: 16,
     ...TravelTheme.shadows.popMd,
   },
-  profileHeaderStrip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 7,
-    backgroundColor: T.pink,
-    borderBottomWidth: 2,
-    borderBottomColor: T.slate,
+  userName: {
+    fontSize: 21,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
   },
-  avatarBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
+  userEmail: {
+    fontSize: 12.5,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slateSubtle,
+    marginTop: 1,
+  },
+  editCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: T.yellow,
     borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
-    transform: [{ rotate: '-3deg' }],
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
-  profileName: {
-    fontSize: 19,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
+  statsBentoRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 24,
   },
-  profileEmail: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateSubtle,
-    marginTop: 2,
-  },
-  editIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: T.mint,
+  statBentoTile: {
+    flex: 1,
+    borderRadius: 20,
+    paddingVertical: 14,
     alignItems: 'center',
-    justifyContent: 'center',
     borderWidth: 2,
     borderColor: T.slate,
     ...TravelTheme.shadows.popSm,
+  },
+  statVal: {
+    fontSize: 20,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+    marginTop: 4,
+  },
+  statLabel: {
+    fontSize: 9.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slateSubtle,
+    letterSpacing: 0.7,
+    marginTop: 1,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 11,
   },
-  sectionTitle: {
-    fontSize: 18,
+  sectionHeading: {
+    fontSize: 19,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  editPillBtn: {
-    backgroundColor: T.yellow,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+  editMiniPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: T.yellowSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1.8,
     borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
+    gap: 4,
   },
-  editLinkText: {
+  editMiniText: {
     fontSize: 11.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
@@ -761,272 +714,157 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 20,
+    marginBottom: 24,
     ...TravelTheme.shadows.popMd,
   },
-  readinessTopRow: {
+  readinessTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    marginBottom: 14,
   },
-  readinessScoreBox: {
-    backgroundColor: T.yellow,
-    borderRadius: 18,
+  pctStamp: {
+    backgroundColor: T.mint,
+    borderRadius: 16,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     borderWidth: 2,
     borderColor: T.slate,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    alignItems: 'center',
-    transform: [{ rotate: '-2deg' }],
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
-  readinessScoreNum: {
+  readinessBigPct: {
     fontSize: 22,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  readinessScoreSub: {
-    fontSize: 9,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-    letterSpacing: 0.7,
-  },
-  readinessMeta: {
-    flex: 1,
-  },
-  readinessMetaTitle: {
-    fontSize: 14.5,
+  readinessTitle: {
+    fontSize: 15.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  readinessMetaSub: {
-    fontSize: 11.5,
+  readinessSub: {
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
     marginTop: 2,
   },
-  chevronDot: {
+  goDotDark: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: T.violet,
-    borderWidth: 2,
-    borderColor: T.slate,
+    backgroundColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  progressMeterTrack: {
-    height: 12,
-    backgroundColor: T.cream,
+  meterTrack: {
+    height: 10,
+    backgroundColor: T.slateSoft,
     borderRadius: 999,
-    marginVertical: 14,
-    overflow: 'hidden',
-    borderWidth: 2,
+    borderWidth: 1.8,
     borderColor: T.slate,
+    overflow: 'hidden',
   },
-  progressMeterFill: {
+  meterFill: {
     height: '100%',
     backgroundColor: T.mint,
-    borderRightWidth: 2,
-    borderRightColor: T.slate,
+    borderRadius: 999,
   },
-  scenarioGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  scenarioMiniCard: {
-    width: '48%',
-    borderRadius: 16,
-    padding: 10,
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  scenarioMiniCardReady: {
-    backgroundColor: T.mintSoft,
-  },
-  scenarioMiniCardWarn: {
-    backgroundColor: T.yellowSoft,
-  },
-  scenarioMiniHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  scenarioMiniIcon: {
-    fontSize: 15,
-  },
-  scenarioMiniTitle: {
-    fontSize: 12.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  scenarioMiniSub: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateSubtle,
-    marginTop: 2,
-  },
-  card: {
+  infoListCard: {
     backgroundColor: T.white,
     borderRadius: 24,
-    padding: 16,
+    paddingHorizontal: 16,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 20,
-    gap: 10,
+    marginBottom: 16,
     ...TravelTheme.shadows.popMd,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    paddingVertical: 13,
   },
-  infoIconChip: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    borderWidth: 1.5,
+  infoIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    borderWidth: 1.8,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: 12,
   },
   infoLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateSubtle,
-    width: 88,
+    width: 96,
   },
   infoValue: {
     flex: 1,
-    fontSize: 13.5,
+    fontSize: 14,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
+    textAlign: 'right',
   },
-  recapBannerCard: {
+  recapRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.violetSoft,
-    borderRadius: 24,
+    borderRadius: 22,
     padding: 16,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 20,
-    ...TravelTheme.shadows.popMd,
-  },
-  recapIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: T.yellow,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 24,
     ...TravelTheme.shadows.popSm,
   },
-  recapBannerTitle: {
-    fontSize: 15,
+  recapTitle: {
+    fontSize: 15.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  recapBannerSub: {
+  recapSub: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slateSubtle,
+    marginTop: 2,
+  },
+  milestonesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 11,
+    marginBottom: 24,
+  },
+  milestoneCard: {
+    width: '48.3%',
+    backgroundColor: T.white,
+    borderRadius: 22,
+    padding: 14,
+    borderWidth: 2,
+    borderColor: T.slate,
+    ...TravelTheme.shadows.popSm,
+  },
+  milestoneTitle: {
+    fontSize: 14.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+    marginTop: 10,
+  },
+  milestoneDesc: {
     fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
     marginTop: 2,
   },
-  recapArrowDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: T.pink,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeSectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  expandToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: T.white,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    gap: 4,
-  },
-  expandToggleText: {
-    fontSize: 11.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  badgeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 20,
-  },
-  badgeCard: {
-    width: '48%',
-    borderRadius: 22,
-    padding: 14,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    ...TravelTheme.shadows.popMd,
-  },
-  badgeLocked: {
-    opacity: 0.55,
-  },
-  badgeEmojiCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: T.white,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  badgeIcon: {
-    fontSize: 22,
-  },
-  badgeTitle: {
-    fontSize: 13.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-    textAlign: 'center',
-  },
-  badgeDesc: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slateSubtle,
-    marginTop: 2,
-    textAlign: 'center',
-  },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.coralSoft,
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderRadius: 999,
+    backgroundColor: T.coralSoft,
     borderWidth: 2,
     borderColor: T.slate,
-    gap: 8,
-    marginBottom: 20,
+    gap: 7,
     ...TravelTheme.shadows.button,
   },
   logoutText: {
@@ -1034,34 +872,34 @@ const styles = StyleSheet.create({
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  modalOverlay: {
+  sheetOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(30, 41, 59, 0.55)',
+    backgroundColor: 'rgba(30, 41, 59, 0.5)',
     justifyContent: 'flex-end',
   },
-  modalContent: {
-    backgroundColor: T.cream,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+  sheetContainer: {
+    backgroundColor: T.white,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderWidth: 2.5,
     borderColor: T.slate,
     padding: 22,
     maxHeight: '88%',
   },
-  modalHeader: {
+  sheetHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 12,
+    paddingBottom: 14,
     borderBottomWidth: 2,
     borderBottomColor: T.slate,
   },
-  modalTitle: {
+  sheetTitle: {
     fontSize: 19,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  closeModalCircle: {
+  closeBtn: {
     width: 34,
     height: 34,
     borderRadius: 17,
@@ -1071,61 +909,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalSub: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateSubtle,
-    marginTop: 8,
-    lineHeight: 18,
-  },
-  inputGroup: {
+  fieldGroup: {
     marginBottom: 14,
   },
-  inputLabel: {
-    fontSize: 11,
+  fieldLabel: {
+    fontSize: 10.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
     marginBottom: 6,
   },
-  tripStylesRow: {
+  fieldInput: {
+    backgroundColor: T.white,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: T.slate,
+    paddingHorizontal: 13,
+    height: 48,
+    fontSize: 14.5,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: T.slate,
+  },
+  chipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 7,
   },
-  tripStyleChip: {
+  styleChip: {
     backgroundColor: T.white,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1.8,
     borderColor: T.slate,
   },
-  tripStyleChipSelected: {
+  styleChipSelected: {
     backgroundColor: T.yellow,
-    borderWidth: 2,
-    ...TravelTheme.shadows.popSm,
   },
-  tripStyleChipText: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+  styleChipText: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: T.slateSubtle,
+  },
+  styleChipTextSelected: {
     color: T.slate,
-  },
-  tripStyleChipTextSelected: {
     fontFamily: 'Outfit_800ExtraBold',
   },
-  textInput: {
-    backgroundColor: T.white,
-    borderWidth: 2,
-    borderColor: T.slate,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slate,
-  },
-  modalSaveBtn: {
+  savePrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1134,147 +964,74 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
-    marginTop: 14,
+    gap: 7,
+    marginTop: 10,
     ...TravelTheme.shadows.button,
   },
-  modalSaveBtnText: {
-    fontSize: 14.5,
+  savePrimaryText: {
+    fontSize: 15,
     fontFamily: 'Outfit_800ExtraBold',
     color: '#FFFFFF',
   },
-  scenarioDetailItem: {
+  auditRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: T.white,
-    borderRadius: 20,
-    padding: 12,
-    marginBottom: 10,
-    borderWidth: 2,
-    borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
+    paddingVertical: 11,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#E2E8F0',
   },
-  scenarioDetailEmojiBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scenarioDetailIconBig: {
-    fontSize: 19,
-  },
-  scenarioDetailTitle: {
-    fontSize: 13.5,
+  auditTitle: {
+    fontSize: 14.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  scenarioDetailStatus: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
+  auditSub: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateSubtle,
     marginTop: 2,
   },
-  scenarioBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  auditPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1.8,
     borderColor: T.slate,
   },
-  scenarioBadgeText: {
-    fontSize: 10.5,
+  auditPillText: {
+    fontSize: 11.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  modalCloseBtn: {
-    backgroundColor: T.violet,
-    paddingVertical: 14,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    marginTop: 14,
-    ...TravelTheme.shadows.button,
-  },
-  modalCloseBtnText: {
-    fontSize: 14.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: '#FFFFFF',
-  },
-  recapInsightBox: {
+  recapStatsGrid: {
     flexDirection: 'row',
-    backgroundColor: T.pinkSoft,
+    gap: 10,
+  },
+  recapStatBox: {
+    flex: 1,
     borderRadius: 18,
-    padding: 12,
-    marginBottom: 14,
-    gap: 8,
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  recapInsightText: {
-    flex: 1,
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slate,
-    lineHeight: 18,
-  },
-  recapStatsRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 14,
-  },
-  recapStatCard: {
-    flex: 1,
-    borderRadius: 20,
     padding: 14,
     alignItems: 'center',
     borderWidth: 2,
     borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
   recapStatNum: {
-    fontSize: 24,
+    fontSize: 22,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   recapStatLabel: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slateSubtle,
     marginTop: 2,
-    textAlign: 'center',
   },
-  recapItemRow: {
+  recapListRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: T.white,
-    borderRadius: 18,
-    padding: 12,
-    marginBottom: 8,
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  recapCheckDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: T.mint,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recapItemText: {
-    fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
-    color: T.slate,
-  },
-  recapItemSub: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateSubtle,
-    marginTop: 2,
+    paddingVertical: 11,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#E2E8F0',
   },
 });

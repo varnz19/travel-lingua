@@ -1,42 +1,51 @@
-import React, { useContext, useState, useCallback } from 'react';
+import React, { useCallback, useContext, useState } from 'react';
 import {
-  StyleSheet,
-  Text,
-  View,
-  SafeAreaView,
-  ScrollView,
   Image,
   Platform,
   RefreshControl,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
   TouchableOpacity,
+  View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import {
+  ArrowRight,
+  Calendar,
+  Camera,
+  Languages,
+  MapPin,
+  MessageSquare,
+  Plane,
+  Volume2,
+  VolumeX,
+} from 'lucide-react-native';
 import { ProfileContext } from '../../context/ProfileContext';
 import { TravelTheme } from '../../constants/TravelTheme';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { GeometricCanvas, StickerBadge, GeoDecorator } from '../../components/GeometricShapes';
-import { HapticsManager } from '../../utils/HapticsManager';
 import {
-  Plane,
-  ArrowRight,
-  MapPin,
-  Calendar,
-  Volume2,
-  VolumeX,
-  Languages,
-  Camera,
-  MessageSquare,
-  Sparkles,
-} from 'lucide-react-native';
+  GeoDecorator,
+  GeometricBadgeTile,
+  GeometricCanvas,
+  StickerBadge,
+} from '../../components/GeometricShapes';
+import { HapticsManager } from '../../utils/HapticsManager';
+import { splitPhraseDisplay } from '../../services/survivalService';
 import { ttsService } from '../../services/ttsService';
 import { getApiBaseUrl } from '../../services/apiConfig';
 
 const T = TravelTheme.colors;
 
-const DINING_CARD_IMG = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=80';
-const TRANSIT_CARD_IMG = 'https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=600&q=80';
-const SHOPPING_CARD_IMG = 'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?auto=format&fit=crop&w=600&q=80';
-const HOTEL_CARD_IMG = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80';
+const DINING_CARD_IMG =
+  'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=80';
+const TRANSIT_CARD_IMG =
+  'https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=600&q=80';
+const SHOPPING_CARD_IMG =
+  'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?auto=format&fit=crop&w=600&q=80';
+const HOTEL_CARD_IMG =
+  'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -52,9 +61,9 @@ export default function HomeScreen() {
 
   const [dailyPhrase, setDailyPhrase] = useState({
     japanese: 'Arigatou gozaimasu (ありがとうございます)',
-    english: 'Thank you very much (Polite & universal)',
+    english: 'Thank you very much',
     pronunciation: 'ah-ree-gah-toh goh-zah-ee-mahs',
-    audio_text: 'Arigatou gozaimasu',
+    audio_text: 'ありがとうございます',
   });
 
   const fetchDailyPhrase = useCallback(async () => {
@@ -75,17 +84,19 @@ export default function HomeScreen() {
     setRefreshing(true);
     HapticsManager.light();
     fetchDailyPhrase();
-    setTimeout(() => setRefreshing(false), 800);
+    setTimeout(() => setRefreshing(false), 600);
   }, [fetchDailyPhrase]);
 
   const daysRemaining = getDaysUntilDeparture();
 
   const getGreeting = () => {
     const h = new Date().getHours();
-    if (h < 12) return 'Good Morning ☀️';
-    if (h < 17) return 'Good Afternoon ✨';
-    return 'Good Evening 🌙';
+    if (h < 12) return 'GOOD MORNING';
+    if (h < 17) return 'GOOD AFTERNOON';
+    return 'GOOD EVENING';
   };
+
+  const dailyDisplay = splitPhraseDisplay(dailyPhrase.japanese);
 
   const handleToggleDailyAudio = async () => {
     if (isPlayingDailyAudio) {
@@ -95,52 +106,50 @@ export default function HomeScreen() {
       return;
     }
 
-    HapticsManager.medium();
+    HapticsManager.light();
     setIsPlayingDailyAudio(true);
 
-    await ttsService.speak(dailyPhrase.audio_text || 'Arigatou gozaimasu', {
-      language: 'ja',
-      rate: 0.85,
-      onStart: () => setIsPlayingDailyAudio(true),
-      onDone: () => setIsPlayingDailyAudio(false),
-      onStopped: () => setIsPlayingDailyAudio(false),
-      onError: () => setIsPlayingDailyAudio(false),
-    });
+    await ttsService.speak(
+      dailyDisplay.japanese || dailyPhrase.audio_text || 'ありがとうございます',
+      {
+        language: 'ja',
+        rate: 0.88,
+        onStart: () => setIsPlayingDailyAudio(true),
+        onDone: () => setIsPlayingDailyAudio(false),
+        onStopped: () => setIsPlayingDailyAudio(false),
+        onError: () => setIsPlayingDailyAudio(false),
+      }
+    );
   };
 
   const situations = [
     {
       category: 'restaurants',
-      tag: 'FOOD & DINING',
-      title: 'Menus, water & ordering',
-      image: DINING_CARD_IMG,
-      bg: T.yellowSoft,
+      tag: 'DINING',
       tagBg: T.yellow,
+      title: 'Menus, ordering & check',
+      image: DINING_CARD_IMG,
     },
     {
       category: 'airport',
-      tag: 'AIRPORT & TRANSIT',
+      tag: 'TRANSIT',
+      tagBg: T.mint,
       title: 'Gates, subway & taxis',
       image: TRANSIT_CARD_IMG,
-      bg: T.mintSoft,
-      tagBg: T.mint,
     },
     {
       category: 'shops',
-      tag: 'SHOPS & PAYING',
+      tag: 'SHOPPING',
+      tagBg: T.pink,
       title: 'Prices & tax-free cards',
       image: SHOPPING_CARD_IMG,
-      bg: T.pinkSoft,
-      tagBg: T.pink,
     },
     {
       category: 'hotel',
-      tag: 'HOTEL & STAY',
+      tag: 'LODGING',
+      tagBg: T.violetSoft,
       title: 'Check-in & luggage hold',
       image: HOTEL_CARD_IMG,
-      bg: T.violetSoft,
-      tagBg: T.violet,
-      lightTagText: true,
     },
   ];
 
@@ -159,6 +168,7 @@ export default function HomeScreen() {
             />
           }
         >
+          {/* ── Top Bar ── */}
           <View style={styles.header}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.greetingSub}>{getGreeting()}</Text>
@@ -166,76 +176,70 @@ export default function HomeScreen() {
                 {name || username || 'Traveler'}
               </Text>
             </View>
-            <View style={styles.destinationBadge}>
+
+            <View style={styles.destPill}>
               <View style={styles.pinDot}>
-                <MapPin size={13} color={T.slate} strokeWidth={2.5} />
+                <MapPin size={12} color={T.slate} strokeWidth={2.5} />
               </View>
-              <Text style={styles.destinationBadgeText}>
+              <Text style={styles.destPillText}>
                 {trip?.destination || 'Tokyo, Japan'}
               </Text>
             </View>
           </View>
 
+          {/* ── Playful Geometric Electric Violet Hero Poster ── */}
           <View style={styles.heroCard}>
             <GeoDecorator variant="hero" />
 
-            <View style={styles.heroContent}>
-              <View style={styles.heroTopRow}>
-                <StickerBadge
-                  label="FLIGHT COUNTDOWN"
-                  bg={T.yellow}
-                  tilt={-1.5}
-                  icon={<Plane size={11} color={T.slate} strokeWidth={2.6} />}
-                />
-                <View style={styles.datePill}>
-                  <Calendar size={12} color={T.slate} strokeWidth={2.4} />
-                  <Text style={styles.departureDateText}>
-                    {trip?.departureDate || '2026-08-25'}
-                  </Text>
-                </View>
+            <View style={styles.heroTopRow}>
+              <StickerBadge
+                label="FLIGHT COUNTDOWN"
+                bg={T.yellow}
+                tilt={-1.5}
+                icon={<Plane size={11} color={T.slate} strokeWidth={2.6} />}
+              />
+              <View style={styles.datePill}>
+                <Calendar size={11} color={T.slate} strokeWidth={2.4} />
+                <Text style={styles.datePillText}>
+                  {trip?.departureDate || '2026-08-25'}
+                </Text>
               </View>
-
-              <View style={styles.countdownRow}>
-                <View style={styles.countdownStickerBox}>
-                  <Text style={styles.countdownNumber}>{daysRemaining}</Text>
-                </View>
-                <View style={styles.countdownLabelBox}>
-                  <Text style={styles.countdownDaysText}>DAYS TO TAKEOFF</Text>
-                  <Text style={styles.countdownTargetText}>
-                    Next stop: {trip?.destination || 'Tokyo, Japan'}
-                  </Text>
-                </View>
-              </View>
-
-              <AnimatedPressable
-                style={styles.heroCtaBtn}
-                onPress={() => {
-                  HapticsManager.medium();
-                  router.push('/(tabs)/survival' as any);
-                }}
-              >
-                <Text style={styles.heroCtaText}>Browse Essential Phrases</Text>
-                <View style={styles.heroCtaArrow}>
-                  <ArrowRight size={14} color={T.slate} strokeWidth={2.8} />
-                </View>
-              </AnimatedPressable>
             </View>
+
+            <View style={styles.countdownRow}>
+              <View style={styles.countdownStamp}>
+                <Text style={styles.countdownNumber}>{daysRemaining}</Text>
+              </View>
+              <View style={{ flex: 1, paddingRight: 30 }}>
+                <Text style={styles.countdownLabel}>DAYS TO TAKEOFF</Text>
+                <Text style={styles.countdownTarget}>
+                  Next stop: {trip?.destination || 'Tokyo, Japan'}
+                </Text>
+              </View>
+            </View>
+
+            <AnimatedPressable
+              style={styles.heroCtaBtn}
+              onPress={() => {
+                HapticsManager.medium();
+                router.push('/(tabs)/survival' as any);
+              }}
+            >
+              <Text style={styles.heroCtaText}>Continue Learning</Text>
+              <View style={styles.heroCtaArrow}>
+                <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.8} />
+              </View>
+            </AnimatedPressable>
           </View>
 
-          <View style={styles.dailyPhraseCard}>
-            <View style={styles.dailyTopStrip} />
-
-            <View style={styles.dailyHeaderRow}>
-              <StickerBadge
-                label="PHRASE OF THE DAY"
-                bg={T.pink}
-                tilt={-1.5}
-                icon={<Sparkles size={11} color={T.slate} strokeWidth={2.5} />}
-              />
+          {/* ── Daily Expression Card ── */}
+          <View style={styles.dailyCard}>
+            <View style={styles.dailyTopRow}>
+              <StickerBadge label="DAILY PHRASE" bg={T.pink} tilt={-1} />
               <TouchableOpacity
                 style={[
                   styles.audioPillBtn,
-                  isPlayingDailyAudio && styles.audioPillBtnActive,
+                  isPlayingDailyAudio && { backgroundColor: T.violet },
                 ]}
                 onPress={handleToggleDailyAudio}
               >
@@ -247,7 +251,7 @@ export default function HomeScreen() {
                 <Text
                   style={[
                     styles.audioPillText,
-                    isPlayingDailyAudio && styles.audioPillTextActive,
+                    isPlayingDailyAudio && { color: '#FFFFFF' },
                   ]}
                 >
                   {isPlayingDailyAudio ? 'Stop' : 'Listen'}
@@ -255,88 +259,84 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.dailyJapaneseText}>{dailyPhrase.japanese}</Text>
-
-            <View
-              style={[
-                styles.dailyEnglishBox,
-                isPlayingDailyAudio && styles.dailyEnglishBoxActive,
-              ]}
-            >
-              <Text style={styles.dailyEnglishLabel}>ENGLISH MEANING</Text>
-              <Text style={styles.dailyEnglishText}>{dailyPhrase.english}</Text>
-            </View>
-
-            <View style={styles.phoneticPill}>
-              <Text style={styles.dailyPhonetic}>🗣️ {dailyPhrase.pronunciation}</Text>
+            <Text style={styles.dailyScript}>{dailyDisplay.japanese}</Text>
+            {dailyDisplay.romaji !== dailyDisplay.japanese && (
+              <Text style={styles.dailyRomaji}>{dailyDisplay.romaji}</Text>
+            )}
+            <Text style={styles.dailyMeaning}>{dailyPhrase.english}</Text>
+            <View style={styles.phoneticTag}>
+              <Text style={styles.phoneticTagText}>{dailyPhrase.pronunciation}</Text>
             </View>
           </View>
 
-          <View style={styles.sectionTitleRow}>
-            <Text style={styles.sectionTitle}>Travel Utilities</Text>
-            <View style={[styles.miniGeoDot, { backgroundColor: T.violet }]} />
+          {/* ── Quick Tools 3-Column Geometric Row ── */}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionHeading}>Travel Toolkit</Text>
           </View>
-          <Text style={styles.sectionSubtitle}>
-            Quick-access voice translator, camera OCR & dialogues
-          </Text>
 
-          <View style={styles.toolGrid}>
+          <View style={styles.toolsRow}>
             <AnimatedPressable
-              style={[styles.toolCard, { backgroundColor: T.violetSoft }]}
+              style={styles.toolTile}
               onPress={() => {
                 HapticsManager.light();
                 router.push('/(tabs)/practice' as any);
               }}
             >
-              <View style={[styles.toolIconBox, { backgroundColor: T.violet }]}>
-                <Languages size={19} color="#FFFFFF" strokeWidth={2.4} />
-              </View>
+              <GeometricBadgeTile index={0} size={42}>
+                <Languages size={19} color={T.slate} strokeWidth={2.4} />
+              </GeometricBadgeTile>
               <Text style={styles.toolTitle}>Translate</Text>
-              <Text style={styles.toolSub}>Instant speech & text</Text>
+              <Text style={styles.toolCaption}>Speech & text</Text>
             </AnimatedPressable>
 
             <AnimatedPressable
-              style={[styles.toolCard, { backgroundColor: T.yellowSoft }]}
+              style={styles.toolTile}
               onPress={() => {
                 HapticsManager.light();
-                router.push('/(tabs)/practice' as any);
+                router.push({
+                  pathname: '/(tabs)/practice',
+                  params: { mode: 'camera' },
+                } as any);
               }}
             >
-              <View style={[styles.toolIconBox, { backgroundColor: T.yellow }]}>
+              <GeometricBadgeTile index={1} size={42}>
                 <Camera size={19} color={T.slate} strokeWidth={2.4} />
-              </View>
-              <Text style={styles.toolTitle}>Sign Scan</Text>
-              <Text style={styles.toolSub}>Camera menu OCR</Text>
+              </GeometricBadgeTile>
+              <Text style={styles.toolTitle}>Scan Sign</Text>
+              <Text style={styles.toolCaption}>Menu OCR</Text>
             </AnimatedPressable>
 
             <AnimatedPressable
-              style={[styles.toolCard, { backgroundColor: T.mintSoft }]}
+              style={styles.toolTile}
               onPress={() => {
                 HapticsManager.light();
                 router.push('/(tabs)/simulate' as any);
               }}
             >
-              <View style={[styles.toolIconBox, { backgroundColor: T.mint }]}>
+              <GeometricBadgeTile index={2} size={42}>
                 <MessageSquare size={19} color={T.slate} strokeWidth={2.4} />
-              </View>
+              </GeometricBadgeTile>
               <Text style={styles.toolTitle}>Roleplay</Text>
-              <Text style={styles.toolSub}>Live travel chats</Text>
+              <Text style={styles.toolCaption}>Dialogues</Text>
             </AnimatedPressable>
           </View>
 
-          <View style={[styles.sectionTitleRow, { marginTop: 6 }]}>
-            <Text style={styles.sectionTitle}>Key Travel Situations</Text>
-            <View style={[styles.miniGeoDiamond, { backgroundColor: T.pink }]} />
+          {/* ── Essential Situations 2x2 Bento Grid ── */}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionHeading}>Key Situations</Text>
+            <TouchableOpacity
+              style={styles.seeAllPill}
+              onPress={() => router.push('/(tabs)/survival' as any)}
+            >
+              <Text style={styles.seeAllText}>All Units →</Text>
+            </TouchableOpacity>
           </View>
-          <Text style={styles.sectionSubtitle}>
-            Situations and survival packs tailored for your trip
-          </Text>
 
           <View style={styles.scenesGrid}>
             {situations.map((s) => (
               <AnimatedPressable
                 key={s.category}
-                style={[styles.sceneCard, { backgroundColor: s.bg }]}
+                style={styles.sceneCard}
                 onPress={() => {
                   HapticsManager.light();
                   router.push({
@@ -345,20 +345,13 @@ export default function HomeScreen() {
                   } as any);
                 }}
               >
-                <View style={styles.sceneThumbWrap}>
+                <View style={styles.sceneImageFrame}>
                   <Image source={{ uri: s.image }} style={styles.sceneImage} />
-                  <View style={[styles.sceneSticker, { backgroundColor: s.tagBg }]}>
-                    <Text
-                      style={[
-                        styles.sceneCategory,
-                        s.lightTagText && { color: '#FFFFFF' },
-                      ]}
-                    >
-                      {s.tag}
-                    </Text>
-                  </View>
                 </View>
-                <View style={styles.sceneFooter}>
+                <View style={styles.sceneBody}>
+                  <View style={[styles.sceneTagPill, { backgroundColor: s.tagBg }]}>
+                    <Text style={styles.sceneTagText}>{s.tag}</Text>
+                  </View>
                   <Text style={styles.sceneTitle} numberOfLines={2}>
                     {s.title}
                   </Text>
@@ -375,11 +368,11 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: T.cream,
+    backgroundColor: T.white,
   },
   container: {
-    paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'ios' ? 14 : 22,
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 12 : 22,
     paddingBottom: 118,
   },
   header: {
@@ -389,30 +382,29 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   greetingSub: {
-    fontSize: 11.5,
+    fontSize: 10.5,
     color: T.slateMuted,
     fontFamily: 'Outfit_800ExtraBold',
-    textTransform: 'uppercase',
     letterSpacing: 0.9,
   },
   greetingName: {
-    fontSize: 26,
+    fontSize: 28,
     color: T.slate,
     fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
     marginTop: 1,
   },
-  destinationBadge: {
+  destPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
     gap: 6,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
   pinDot: {
     width: 22,
@@ -424,90 +416,84 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  destinationBadgeText: {
+  destPillText: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   heroCard: {
     backgroundColor: T.violet,
     borderRadius: 26,
-    marginBottom: 20,
-    position: 'relative',
-    overflow: 'hidden',
+    padding: 20,
     borderWidth: 2,
     borderColor: T.slate,
+    marginBottom: 18,
+    position: 'relative',
+    overflow: 'hidden',
     ...TravelTheme.shadows.popLg,
-  },
-  heroContent: {
-    padding: 18,
-    gap: 14,
   },
   heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 16,
   },
   datePill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
     gap: 5,
-    ...TravelTheme.shadows.popSm,
   },
-  departureDateText: {
-    fontSize: 11.5,
-    fontFamily: 'Outfit_700Bold',
+  datePillText: {
+    fontSize: 11,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   countdownRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+    marginBottom: 18,
   },
-  countdownStickerBox: {
-    backgroundColor: T.yellow,
+  countdownStamp: {
+    backgroundColor: T.white,
     borderRadius: 20,
-    borderWidth: 2,
-    borderColor: T.slate,
     paddingHorizontal: 16,
     paddingVertical: 8,
+    borderWidth: 2,
+    borderColor: T.slate,
     transform: [{ rotate: '-2deg' }],
-    ...TravelTheme.shadows.popMd,
+    ...TravelTheme.shadows.popSm,
   },
   countdownNumber: {
-    fontSize: 40,
+    fontSize: 36,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    lineHeight: 44,
+    letterSpacing: -1,
   },
-  countdownLabelBox: {
-    flex: 1,
-  },
-  countdownDaysText: {
-    fontSize: 12,
+  countdownLabel: {
+    fontSize: 11.5,
     fontFamily: 'Outfit_800ExtraBold',
-    color: '#FFFFFF',
-    letterSpacing: 1,
+    color: T.yellow,
+    letterSpacing: 0.8,
   },
-  countdownTargetText: {
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.violetSoft,
+  countdownTarget: {
+    fontSize: 13.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: '#FFFFFF',
     marginTop: 2,
   },
   heroCtaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.white,
-    paddingVertical: 11,
-    paddingHorizontal: 18,
+    backgroundColor: T.yellow,
+    paddingVertical: 12,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
@@ -515,7 +501,7 @@ const styles = StyleSheet.create({
     ...TravelTheme.shadows.button,
   },
   heroCtaText: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
@@ -523,35 +509,20 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: T.mint,
-    borderWidth: 1.5,
-    borderColor: T.slate,
+    backgroundColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dailyPhraseCard: {
+  dailyCard: {
     backgroundColor: T.white,
     borderRadius: 24,
     padding: 18,
-    paddingTop: 22,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 22,
-    position: 'relative',
-    overflow: 'hidden',
+    marginBottom: 24,
     ...TravelTheme.shadows.popMd,
   },
-  dailyTopStrip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 7,
-    backgroundColor: T.pink,
-    borderBottomWidth: 2,
-    borderBottomColor: T.slate,
-  },
-  dailyHeaderRow: {
+  dailyTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -560,192 +531,154 @@ const styles = StyleSheet.create({
   audioPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: T.mint,
-    paddingHorizontal: 12,
+    backgroundColor: T.yellow,
+    paddingHorizontal: 13,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
     gap: 5,
-    ...TravelTheme.shadows.popSm,
-  },
-  audioPillBtnActive: {
-    backgroundColor: T.violet,
+    ...TravelTheme.shadows.popXs,
   },
   audioPillText: {
     fontSize: 12,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  audioPillTextActive: {
-    color: '#FFFFFF',
-  },
-  dailyJapaneseText: {
-    fontSize: 18,
+  dailyScript: {
+    fontSize: 22,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    marginBottom: 10,
-    lineHeight: 24,
   },
-  dailyEnglishBox: {
-    backgroundColor: T.yellowSoft,
-    borderRadius: 16,
-    padding: 11,
-    borderWidth: 2,
+  dailyRomaji: {
+    fontSize: 14.5,
+    fontFamily: 'Outfit_700Bold',
+    color: T.violetDark,
+    marginTop: 2,
+  },
+  dailyMeaning: {
+    fontSize: 15,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: T.slate,
+    marginTop: 6,
+  },
+  phoneticTag: {
+    alignSelf: 'flex-start',
+    backgroundColor: T.mintSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1.5,
     borderColor: T.slate,
-    marginBottom: 10,
+    marginTop: 10,
   },
-  dailyEnglishBoxActive: {
-    backgroundColor: T.violetSoft,
-  },
-  dailyEnglishLabel: {
-    fontSize: 9.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slateMuted,
-    letterSpacing: 0.8,
-    marginBottom: 2,
-  },
-  dailyEnglishText: {
-    fontSize: 13.5,
+  phoneticTagText: {
+    fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slate,
   },
-  phoneticPill: {
-    alignSelf: 'flex-start',
-    backgroundColor: T.slateSoft,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-  },
-  dailyPhonetic: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slate,
-  },
-  sectionTitleRow: {
+  sectionHeaderRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 2,
+    marginBottom: 12,
   },
-  miniGeoDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 1.5,
+  sectionHeading: {
+    fontSize: 20,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+    letterSpacing: -0.3,
+  },
+  seeAllPill: {
+    backgroundColor: T.yellowSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1.8,
     borderColor: T.slate,
   },
-  miniGeoDiamond: {
-    width: 10,
-    height: 10,
-    borderRadius: 2,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    transform: [{ rotate: '45deg' }],
-  },
-  sectionTitle: {
-    fontSize: 19,
+  seeAllText: {
+    fontSize: 11.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  sectionSubtitle: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateSubtle,
-    marginBottom: 14,
-  },
-  toolGrid: {
+  toolsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginBottom: 22,
+    marginBottom: 24,
   },
-  toolCard: {
+  toolTile: {
     flex: 1,
-    borderRadius: 22,
-    padding: 12,
+    backgroundColor: T.white,
+    borderRadius: 20,
+    padding: 14,
     borderWidth: 2,
     borderColor: T.slate,
-    alignItems: 'center',
     ...TravelTheme.shadows.popMd,
   },
-  toolIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-    ...TravelTheme.shadows.popSm,
-  },
   toolTitle: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    textAlign: 'center',
+    marginTop: 12,
   },
-  toolSub: {
-    fontSize: 10.5,
+  toolCaption: {
+    fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateSubtle,
-    textAlign: 'center',
     marginTop: 2,
   },
   scenesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: 12,
+    rowGap: 12,
   },
   sceneCard: {
-    width: '48%',
+    width: '48.2%',
+    backgroundColor: T.white,
     borderRadius: 22,
-    overflow: 'hidden',
+    padding: 9,
     borderWidth: 2,
     borderColor: T.slate,
-    padding: 8,
     ...TravelTheme.shadows.popMd,
   },
-  sceneThumbWrap: {
-    height: 88,
+  sceneImageFrame: {
+    width: '100%',
+    height: 100,
     borderRadius: 14,
     overflow: 'hidden',
-    borderWidth: 1.5,
+    borderWidth: 1.8,
     borderColor: T.slate,
-    position: 'relative',
   },
   sceneImage: {
     width: '100%',
     height: '100%',
   },
-  sceneSticker: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
+  sceneBody: {
+    paddingTop: 9,
+    paddingHorizontal: 3,
+    paddingBottom: 3,
+  },
+  sceneTagPill: {
+    alignSelf: 'flex-start',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: T.slate,
+    marginBottom: 5,
   },
-  sceneCategory: {
-    fontSize: 8.5,
+  sceneTagText: {
+    fontSize: 9,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
     letterSpacing: 0.6,
   },
-  sceneFooter: {
-    paddingTop: 8,
-    paddingHorizontal: 4,
-    paddingBottom: 2,
-  },
   sceneTitle: {
-    fontSize: 12.5,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 13.5,
+    fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    lineHeight: 16,
+    lineHeight: 18,
   },
 });

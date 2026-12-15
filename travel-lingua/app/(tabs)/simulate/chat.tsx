@@ -1,22 +1,26 @@
-import React, { useState, useRef, useEffect, useContext } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  TextInput,
-  StyleSheet,
-  SafeAreaView,
   Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Volume2, Send, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, Award, Send, Volume2 } from 'lucide-react-native';
 import { ttsService } from '../../../services/ttsService';
-import { simulationService, DialogueNode } from '../../../services/simulationService';
+import { DialogueNode, simulationService } from '../../../services/simulationService';
 import { ProfileContext } from '../../../context/ProfileContext';
 import { TravelTheme } from '../../../constants/TravelTheme';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
-import { GeometricCanvas, StickerBadge } from '../../../components/GeometricShapes';
+import {
+  GeometricBadgeTile,
+  GeometricCanvas,
+  StickerBadge,
+} from '../../../components/GeometricShapes';
 import { getApiBaseUrl } from '../../../services/apiConfig';
 
 const T = TravelTheme.colors;
@@ -26,7 +30,7 @@ export default function SimulationChat() {
   const router = useRouter();
   const { speechSpeed, completeSimulation } = useContext(ProfileContext);
 
-  const [scenarioName, setScenarioName] = useState('Simulation');
+  const [scenarioName, setScenarioName] = useState('Conversation');
   const [nodes, setNodes] = useState<Record<string, DialogueNode>>({});
   const [currentNodeKey, setCurrentNodeKey] = useState('start');
   const [chat, setChat] = useState<any[]>([]);
@@ -80,7 +84,7 @@ export default function SimulationChat() {
     } else {
       updatedChat.push({
         sender: 'bot',
-        text: 'Wonderful! We have successfully finished our dialogue practice.',
+        text: 'Nicely handled! We have completed this travel dialogue.',
       });
       setChat(updatedChat);
       setSimulationEnded(true);
@@ -98,7 +102,7 @@ export default function SimulationChat() {
     setChat(updatedChat);
 
     const scenarioKey = typeof type === 'string' ? type : 'restaurant';
-    let botReplyText = `Hai! I understand: "${textVal}". Arigatou gozaimasu!`;
+    let botReplyText = `Hai, understood: "${textVal}". Arigatou gozaimasu!`;
 
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/v1/roleplay/chat`, {
@@ -139,16 +143,18 @@ export default function SimulationChat() {
                 ttsService.stop();
                 router.back();
               }}
-              style={styles.backBtn}
+              style={[styles.circleBtn, { backgroundColor: T.yellow }]}
             >
-              <ArrowLeft size={18} color={T.slate} strokeWidth={2.6} />
+              <ArrowLeft size={17} color={T.slate} strokeWidth={2.6} />
             </TouchableOpacity>
+
             <View style={{ flex: 1 }}>
               <Text style={styles.headerTitle} numberOfLines={1}>
                 {scenarioName}
               </Text>
-              <Text style={styles.headerSub}>Interactive Roleplay</Text>
+              <Text style={styles.headerSub}>Interactive Dialogue</Text>
             </View>
+
             <TouchableOpacity
               onPress={() => {
                 if (chat.length > 0) {
@@ -156,16 +162,16 @@ export default function SimulationChat() {
                   if (lastBotMsg) handleReplayTts(lastBotMsg.text);
                 }
               }}
-              style={styles.ttsHeaderBtn}
+              style={[styles.circleBtn, { backgroundColor: T.mint }]}
             >
-              <Volume2 size={18} color={T.slate} strokeWidth={2.5} />
+              <Volume2 size={16} color={T.slate} strokeWidth={2.5} />
             </TouchableOpacity>
           </View>
 
           <ScrollView
             ref={scrollRef}
             style={styles.chatArea}
-            contentContainerStyle={{ paddingBottom: 28 }}
+            contentContainerStyle={{ paddingBottom: 24 }}
           >
             {chat.map((msg, idx) => {
               const isBot = msg.sender === 'bot';
@@ -188,15 +194,15 @@ export default function SimulationChat() {
 
             {simulationEnded && (
               <View style={styles.endedCard}>
-                <View style={styles.endedIconTile}>
-                  <Sparkles size={26} color={T.slate} strokeWidth={2.5} />
-                </View>
+                <GeometricBadgeTile index={0} size={56}>
+                  <Award size={26} color={T.slate} strokeWidth={2.5} />
+                </GeometricBadgeTile>
                 <Text style={styles.endedTitle}>Dialogue Complete!</Text>
                 <Text style={styles.endedSubtitle}>
-                  You earned +{accumulatedXp} XP. Great job practicing this travel scenario!
+                  Earned +{accumulatedXp} XP practicing this situation.
                 </Text>
-                <AnimatedPressable style={styles.closeBtn} onPress={() => router.back()}>
-                  <Text style={styles.closeBtnText}>Back to Situations</Text>
+                <AnimatedPressable style={styles.doneBtn} onPress={() => router.back()}>
+                  <Text style={styles.doneBtnText}>Back to Dialogues →</Text>
                 </AnimatedPressable>
               </View>
             )}
@@ -207,8 +213,8 @@ export default function SimulationChat() {
             currentNode.options &&
             currentNode.options.length > 0 && (
               <View style={styles.choicesPanel}>
-                <View style={{ marginBottom: 8 }}>
-                  <StickerBadge label="SUGGESTED RESPONSES" bg={T.yellow} tilt={-1} />
+                <View style={{ marginBottom: 9 }}>
+                  <StickerBadge label="SUGGESTED REPLIES" bg={T.yellow} tilt={-1} />
                 </View>
                 {currentNode.options.map((opt, i) => (
                   <AnimatedPressable
@@ -219,8 +225,8 @@ export default function SimulationChat() {
                     }
                   >
                     <Text style={styles.choiceText}>{opt.text}</Text>
-                    <View style={styles.xpPill}>
-                      <Text style={styles.choiceXp}>+{opt.xp || 10} XP</Text>
+                    <View style={styles.xpBadge}>
+                      <Text style={styles.xpBadgeText}>+{opt.xp || 10} XP</Text>
                     </View>
                   </AnimatedPressable>
                 ))}
@@ -231,7 +237,7 @@ export default function SimulationChat() {
             <View style={styles.footer}>
               <TextInput
                 style={styles.input}
-                placeholder="Type reply in Japanese or English..."
+                placeholder="Reply in Japanese or English..."
                 placeholderTextColor={T.slateMuted}
                 value={input}
                 onChangeText={setInput}
@@ -249,12 +255,18 @@ export default function SimulationChat() {
 }
 
 const styles = StyleSheet.create({
-  safeContainer: { flex: 1, backgroundColor: T.cream },
-  container: { flex: 1, paddingBottom: 82 },
+  safeContainer: {
+    flex: 1,
+    backgroundColor: T.white,
+  },
+  container: {
+    flex: 1,
+    paddingBottom: 82,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: Platform.OS === 'ios' ? 8 : 14,
     paddingBottom: 12,
     borderBottomWidth: 2,
@@ -262,16 +274,15 @@ const styles = StyleSheet.create({
     backgroundColor: T.white,
     gap: 12,
   },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: T.yellow,
+  circleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 2,
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
   headerTitle: {
     fontSize: 17,
@@ -279,30 +290,23 @@ const styles = StyleSheet.create({
     color: T.slate,
   },
   headerSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateMuted,
   },
-  ttsHeaderBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: T.mint,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...TravelTheme.shadows.popSm,
+  chatArea: {
+    flex: 1,
+    padding: 18,
   },
-  chatArea: { flex: 1, padding: 16 },
   bubble: {
-    padding: 14,
-    borderRadius: 22,
-    marginBottom: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    borderRadius: 20,
+    marginBottom: 11,
     maxWidth: '82%',
     borderWidth: 2,
     borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
   bubbleBot: {
     backgroundColor: T.white,
@@ -314,11 +318,21 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     borderTopRightRadius: 6,
   },
-  bubbleText: { fontSize: 14, lineHeight: 20 },
-  bubbleTextBot: { color: T.slate, fontFamily: 'PlusJakartaSans_600SemiBold' },
-  bubbleTextUser: { color: '#FFFFFF', fontFamily: 'PlusJakartaSans_700Bold' },
+  bubbleText: {
+    fontSize: 14.5,
+    lineHeight: 21,
+  },
+  bubbleTextBot: {
+    color: T.slate,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+  },
+  bubbleTextUser: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_700Bold',
+  },
   choicesPanel: {
-    padding: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
     backgroundColor: T.white,
     borderTopWidth: 2,
     borderTopColor: T.slate,
@@ -327,22 +341,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: T.cream,
+    backgroundColor: T.white,
     borderWidth: 2,
     borderColor: T.slate,
-    padding: 12,
-    borderRadius: 18,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    borderRadius: 16,
     marginBottom: 8,
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
   choiceText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slate,
     flex: 1,
     marginRight: 8,
   },
-  xpPill: {
+  xpBadge: {
     backgroundColor: T.mint,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -350,14 +365,15 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: T.slate,
   },
-  choiceXp: {
+  xpBadgeText: {
     fontSize: 10.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
   footer: {
     flexDirection: 'row',
-    padding: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     backgroundColor: T.white,
     borderTopWidth: 2,
     borderTopColor: T.slate,
@@ -366,18 +382,18 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    backgroundColor: T.cream,
+    backgroundColor: T.slateSoft,
     borderRadius: 999,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     height: 44,
-    fontSize: 13.5,
+    fontSize: 14,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slate,
     borderWidth: 2,
     borderColor: T.slate,
   },
   sendBtn: {
-    backgroundColor: T.pink,
+    backgroundColor: T.violet,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -385,46 +401,33 @@ const styles = StyleSheet.create({
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
-    ...TravelTheme.shadows.popSm,
+    ...TravelTheme.shadows.popXs,
   },
   endedCard: {
     backgroundColor: T.white,
     borderRadius: 24,
     borderWidth: 2,
     borderColor: T.slate,
-    padding: 22,
+    padding: 24,
     alignItems: 'center',
-    marginTop: 16,
+    marginTop: 14,
     ...TravelTheme.shadows.popMd,
-  },
-  endedIconTile: {
-    width: 56,
-    height: 56,
-    borderRadius: 20,
-    backgroundColor: T.yellow,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-    transform: [{ rotate: '-3deg' }],
-    ...TravelTheme.shadows.popSm,
   },
   endedTitle: {
     fontSize: 20,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
-    marginBottom: 4,
+    marginTop: 12,
   },
   endedSubtitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
     textAlign: 'center',
-    lineHeight: 18,
+    marginTop: 4,
     marginBottom: 16,
   },
-  closeBtn: {
+  doneBtn: {
     backgroundColor: T.violet,
     borderRadius: 999,
     borderWidth: 2,
@@ -433,7 +436,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     ...TravelTheme.shadows.button,
   },
-  closeBtnText: {
+  doneBtnText: {
     color: '#FFFFFF',
     fontSize: 13.5,
     fontFamily: 'Outfit_800ExtraBold',

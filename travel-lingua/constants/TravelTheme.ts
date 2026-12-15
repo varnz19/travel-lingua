@@ -1,73 +1,80 @@
 import { Platform } from 'react-native';
 
 /**
- * Playful Geometric Design System for Travel-Lingua
- * Philosophy: "Stable grid, wild decoration." — Tactile optimism, warm cream canvas,
- * chunky 2px Slate-800 borders, hard offset pop shadows, confetti accents,
- * pill buttons, and Outfit + Plus Jakarta Sans geometric typography.
+ * Travel·Lingua — Authentic Playful Geometric Design System
+ * Philosophy: "Stable grid, wild decoration."
+ * Pure White (#FFFFFF) architectural canvas, crisp 2px Slate-800 (#1E293B) strokes,
+ * tactile hard-offset pop shadows (zero blur), pill geometry, bold Outfit display
+ * typography, and intentional Bauhaus/confetti color blocking (Violet, Yellow, Mint, Pink).
  */
 
-const createPopShadow = (offsetX: number, offsetY: number, color: string = '#1E293B', elevation: number = 4) => ({
+const createPopShadow = (
+  offset: number,
+  color: string = '#1E293B',
+  elevation: number = 4
+) => ({
   shadowColor: color,
-  shadowOffset: { width: offsetX, height: offsetY },
+  shadowOffset: { width: offset, height: offset },
   shadowOpacity: 1,
   shadowRadius: 0,
   elevation,
   ...(Platform.OS === 'web'
     ? {
-        boxShadow: `${offsetX}px ${offsetY}px 0px 0px ${color}`,
+        boxShadow: `${offset}px ${offset}px 0px 0px ${color}`,
       }
     : {}),
 });
 
 export const TravelTheme = {
   colors: {
-    // ── Core Playful Geometric Palette ─────────────────────────────
-    cream: '#FFFFFF',          // Pure White primary canvas
-    white: '#FFFFFF',          // Crisp white card surface
-    slate: '#1E293B',          // Slate 800: Primary text, 2px chunky borders & hard shadows
-    slateMuted: '#64748B',     // Slate 500: Secondary copy & muted labels
-    slateSubtle: '#475569',    // Slate 600: Mid-contrast body text
-    slateSoft: '#F1F5F9',      // Slate 100: Muted inner box surface
-    slateLine: '#CBD5E1',      // Slate 300: Subtle internal dividers
+    // ── Pure White Canvas & Crisp Ink ──────────────────────────────
+    cream: '#FFFFFF',
+    white: '#FFFFFF',
+    slate: '#1E293B',          // Slate 800: 2px geometric borders, shadows & primary ink
+    slateSubtle: '#475569',    // Slate 600: calm readable body copy
+    slateMuted: '#64748B',     // Slate 500: secondary metadata
+    slateSoft: '#F8FAFC',      // Slate 50: clean recessed geometric wells
+    slateLine: '#CBD5E1',      // Slate 300: subtle internalhairlines & dashed slots
+    borderStrong: '#1E293B',
 
-    // ── Confetti Accent Tokens ─────────────────────────────────────
-    violet: '#8B5CF6',         // Primary Accent (Electric Violet)
-    violetDark: '#7C3AED',     // Active / Pressed Violet
-    violetSoft: '#EDE9FE',     // Soft Violet Pastel Bento Tint
+    // ── Signature Playful Geometric Confetti Accents ───────────────
+    violet: '#8B5CF6',         // Electric Violet (Primary Hero & CTAs)
+    violetDark: '#6D28D9',
+    violetSoft: '#EDE9FE',
 
-    pink: '#F472B6',           // Secondary Accent (Hot Pink)
-    pinkDark: '#EC4899',
-    pinkSoft: '#FCE7F3',       // Soft Pink Pastel Bento Tint
+    yellow: '#FBBF24',         // Sunny Marigold (Secondary Pop & Highlights)
+    yellowDark: '#D97706',
+    yellowSoft: '#FEF3C7',
 
-    yellow: '#FBBF24',         // Tertiary Accent (Sunny Yellow)
-    yellowDark: '#F59E0B',
-    yellowSoft: '#FEF3C7',     // Soft Yellow Pastel Bento Tint
-
-    mint: '#34D399',           // Quaternary Accent (Fresh Mint / Emerald)
+    mint: '#34D399',           // Fresh Mint (Mastery, Progress & Success)
     mintDark: '#059669',
-    mintSoft: '#D1FAE5',       // Soft Mint Pastel Bento Tint
+    mintSoft: '#D1FAE5',
 
-    sky: '#38BDF8',            // Bonus Geometric Accent (Sky Pop)
+    pink: '#F472B6',           // Punchy Rose-Pink (Stickers & Voice Accents)
+    pinkDark: '#DB2777',
+    pinkSoft: '#FCE7F3',
+
+    sky: '#38BDF8',            // Bauhaus Sky Pop
     skySoft: '#E0F2FE',
 
-    coral: '#FB7185',          // Alert / Destructive Pop Coral
+    coral: '#FB7185',          // Destructive / Retry Pop Coral
+    coralDark: '#E11D48',
     coralSoft: '#FFE4E6',
 
-    // ── Semantic & Backward-Compatible Aliases ─────────────────────
-    paper: '#FFFFFF',          // Pure White background
+    // ── Semantic Aliases ───────────────────────────────────────────
+    paper: '#FFFFFF',
     background: '#FFFFFF',
-    ink: '#1E293B',            // Slate 800
-    surface: '#FFFFFF',        // Crisp card background
+    ink: '#1E293B',
+    surface: '#FFFFFF',
     surfaceDark: '#1E293B',
-    surfaceBorder: '#1E293B',  // Chunky border color
+    surfaceBorder: '#1E293B',
     cardBg: '#FFFFFF',
     cardBorder: '#1E293B',
-    sandLine: '#1E293B',       // Upgraded to crisp geometric border
+    sandLine: '#1E293B',
 
-    postmark: '#8B5CF6',       // Hero CTA Violet
+    postmark: '#8B5CF6',
     primary: '#8B5CF6',
-    primaryDark: '#7C3AED',
+    primaryDark: '#6D28D9',
     primaryLight: '#EDE9FE',
     secondary: '#F472B6',
     secondaryLight: '#FCE7F3',
@@ -77,9 +84,9 @@ export const TravelTheme = {
     success: '#34D399',
     successText: '#065F46',
     successLight: '#D1FAE5',
-    warning: '#F59E0B',
+    warning: '#FBBF24',
     warningLight: '#FEF3C7',
-    danger: '#F43F5E',
+    danger: '#FB7185',
     dangerLight: '#FFE4E6',
     divider: '#E2E8F0',
 
@@ -93,10 +100,10 @@ export const TravelTheme = {
   },
 
   confetti: [
-    { bg: '#EDE9FE', accent: '#8B5CF6', badgeBg: '#8B5CF6', text: '#1E293B' },
-    { bg: '#FCE7F3', accent: '#F472B6', badgeBg: '#F472B6', text: '#1E293B' },
     { bg: '#FEF3C7', accent: '#FBBF24', badgeBg: '#FBBF24', text: '#1E293B' },
     { bg: '#D1FAE5', accent: '#34D399', badgeBg: '#34D399', text: '#1E293B' },
+    { bg: '#FCE7F3', accent: '#F472B6', badgeBg: '#F472B6', text: '#1E293B' },
+    { bg: '#EDE9FE', accent: '#8B5CF6', badgeBg: '#8B5CF6', text: '#FFFFFF' },
   ],
 
   typography: {
@@ -137,18 +144,18 @@ export const TravelTheme = {
   },
 
   shadows: {
-    popSm: createPopShadow(2, 2, '#1E293B', 2),
-    popMd: createPopShadow(4, 4, '#1E293B', 4),
-    popLg: createPopShadow(6, 6, '#1E293B', 6),
-    popViolet: createPopShadow(5, 5, '#8B5CF6', 5),
-    popPink: createPopShadow(5, 5, '#F472B6', 5),
-    popYellow: createPopShadow(5, 5, '#FBBF24', 5),
-    popMint: createPopShadow(5, 5, '#34D399', 5),
+    popXs: createPopShadow(2, '#1E293B', 2),
+    popSm: createPopShadow(2.5, '#1E293B', 2),
+    popMd: createPopShadow(4, '#1E293B', 4),
+    popLg: createPopShadow(5, '#1E293B', 5),
+    popViolet: createPopShadow(4, '#8B5CF6', 4),
+    popPink: createPopShadow(4, '#F472B6', 4),
+    popYellow: createPopShadow(4, '#FBBF24', 4),
+    popMint: createPopShadow(4, '#34D399', 4),
 
-    // Standard aliases used across screens
-    resting: createPopShadow(4, 4, '#1E293B', 4),
-    raised: createPopShadow(6, 6, '#1E293B', 6),
-    card: createPopShadow(4, 4, '#1E293B', 4),
-    button: createPopShadow(3, 3, '#1E293B', 3),
+    resting: createPopShadow(4, '#1E293B', 4),
+    raised: createPopShadow(5, '#1E293B', 5),
+    card: createPopShadow(4, '#1E293B', 4),
+    button: createPopShadow(3, '#1E293B', 3),
   },
 };
