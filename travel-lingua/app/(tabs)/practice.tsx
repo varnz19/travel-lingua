@@ -70,15 +70,6 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   { code: 'zh', name: 'Chinese', nativeName: '中文', flag: '🇨🇳' },
 ];
 
-const QUICK_PAIRS = [
-  { src: 'ja', tgt: 'en', label: '🇯🇵 JP → 🇺🇸 EN' },
-  { src: 'en', tgt: 'ja', label: '🇺🇸 EN → 🇯🇵 JP' },
-  { src: 'hi', tgt: 'en', label: '🇮🇳 HI → 🇺🇸 EN' },
-  { src: 'en', tgt: 'hi', label: '🇺🇸 EN → 🇮🇳 HI' },
-  { src: 'en', tgt: 'es', label: '🇺🇸 EN → 🇪🇸 ES' },
-  { src: 'en', tgt: 'fr', label: '🇺🇸 EN → 🇫🇷 FR' },
-];
-
 export default function TranslateScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const {
@@ -679,37 +670,6 @@ export default function TranslateScreen() {
           {/* ── TEXT & VOICE TRANSLATOR ── */}
           {activeSegment === 'text' && (
             <View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.quickPairsScroll}
-                style={{ marginBottom: 14 }}
-              >
-                {QUICK_PAIRS.map((pair, idx) => {
-                  const isActive = sourceLang === pair.src && targetLang === pair.tgt;
-                  return (
-                    <TouchableOpacity
-                      key={idx}
-                      style={[styles.quickChip, isActive && styles.quickChipActive]}
-                      onPress={() => {
-                        HapticsManager.light();
-                        setSourceLang(pair.src);
-                        setTargetLang(pair.tgt);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.quickChipText,
-                          isActive && styles.quickChipTextActive,
-                        ]}
-                      >
-                        {pair.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
               <View style={styles.langRow}>
                 <TouchableOpacity
                   style={[styles.langPill, { backgroundColor: T.violetSoft }]}
@@ -1322,30 +1282,6 @@ const styles = StyleSheet.create({
     color: T.slateMuted,
   },
   segmentLabelActive: {
-    color: T.slate,
-    fontFamily: 'Outfit_800ExtraBold',
-  },
-  quickPairsScroll: {
-    gap: 8,
-  },
-  quickChip: {
-    backgroundColor: T.white,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  quickChipActive: {
-    backgroundColor: T.yellow,
-    ...TravelTheme.shadows.popXs,
-  },
-  quickChipText: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans_700Bold',
-    color: T.slateSubtle,
-  },
-  quickChipTextActive: {
     color: T.slate,
     fontFamily: 'Outfit_800ExtraBold',
   },
