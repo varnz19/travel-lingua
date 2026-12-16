@@ -9,29 +9,35 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import Svg, { Circle, Line } from 'react-native-svg';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
+  Building2,
   Check,
-  CheckCircle2,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
+  Coffee,
+  Compass,
   Download,
   Ear,
   Flame,
   Gauge,
   Layers,
+  MapPin,
+  MessageCircle,
   Mic,
+  Plane,
   Puzzle,
   RotateCcw,
-  Search,
-  Target,
+  ShieldAlert,
+  ShoppingBag,
+  Utensils,
   Volume2,
   VolumeX,
   WifiOff,
@@ -47,12 +53,7 @@ import {
   TravelPhrase,
 } from '../../services/survivalService';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import {
-  GeoDecorator,
-  GeometricBadgeTile,
-  GeometricCanvas,
-  StickerBadge,
-} from '../../components/GeometricShapes';
+import { GeometricCanvas } from '../../components/GeometricShapes';
 import {
   PhrasePracticeModal,
   PracticeDrillMode,
@@ -62,9 +63,67 @@ import { HapticsManager } from '../../utils/HapticsManager';
 import { ttsService } from '../../services/ttsService';
 import { sttService } from '../../services/sttService';
 import { scorePronunciationAccuracy } from '../../services/pronunciationScorer';
-import { getApiBaseUrl } from '../../services/apiConfig';
 
 const T = TravelTheme.colors;
+
+/**
+ * Pure geometric vector icons for every curriculum level (zero Unicode emojis).
+ */
+function getUnitVectorIcon(catId: string, color: string, size: number = 20) {
+  const props = { size, color, strokeWidth: 2.3 };
+  switch (catId) {
+    case 'basics':
+      return <Compass {...props} />;
+    case 'introduction':
+      return <MessageCircle {...props} />;
+    case 'food':
+      return <Coffee {...props} />;
+    case 'restaurants':
+      return <Utensils {...props} />;
+    case 'airport':
+      return <Plane {...props} />;
+    case 'shops':
+      return <ShoppingBag {...props} />;
+    case 'hotel':
+      return <Building2 {...props} />;
+    case 'directions':
+      return <MapPin {...props} />;
+    case 'emergency':
+      return <ShieldAlert {...props} />;
+    default:
+      return <BookOpen {...props} />;
+  }
+}
+
+/**
+ * Stage groupings along the linear path so progression feels structured and purposeful.
+ */
+const STAGE_HEADERS: Record<number, string> = {
+  0: 'STAGE 01 — CORE FOUNDATIONS',
+  2: 'STAGE 02 — DINING & EVERYDAY',
+  4: 'STAGE 03 — TRANSIT & ARRIVAL',
+  7: 'STAGE 04 — NAVIGATION & SAFETY',
+};
+
+type DoingStage = {
+  level: 0 | 1 | 2 | 3;
+  label: string;
+  lineColor: string;
+};
+
+function getDoingStage(done: number, total: number): DoingStage {
+  if (done <= 0) {
+    return { level: 0, label: 'Not started', lineColor: '#CBD5E1' };
+  }
+  const ratio = done / Math.max(1, total);
+  if (ratio >= 1) {
+    return { level: 3, label: 'Mastered', lineColor: T.mint };
+  }
+  if (ratio >= 0.5) {
+    return { level: 2, label: 'Practicing', lineColor: T.violet };
+  }
+  return { level: 1, label: 'In progress', lineColor: T.yellow };
+}
 
 export default function LearnScreen() {
   const router = useRouter();
@@ -74,19 +133,20 @@ export default function LearnScreen() {
     xp = 0,
     streak = 0,
     practicedPhrases = {},
-    dailyGoals = [],
     downloadedPacks = [],
     toggleDownloadPack,
     recordPracticeResult,
     completeLesson,
   } = useContext(ProfileContext);
 
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(
+  // `readingCategory` opens the full phrase list for a level;
+  // `focusedUnitId` expands a level inline along the progression spine.
+  const [readingCategory, setReadingCategory] = useState<string | null>(
     params.category || null
   );
-  const [activeTab, setActiveTab] = useState<'categories' | 'practice' | 'packs'>(
-    'categories'
-  );
+  const [focusedUnitId, setFocusedUnitId] = useState<string | null>(null);
+  const [offlineModalVisible, setOfflineModalVisible] = useState(false);
+
   const [savedCompleted, setSavedCompleted] = useState<string[]>([]);
   const [expandedPhraseIds, setExpandedPhraseIds] = useState<string[]>([]);
   const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
@@ -96,14 +156,10 @@ export default function LearnScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [drillVisible, setDrillVisible] = useState(false);
-  const [drillTitle, setDrillTitle] = useState('Daily Practice');
+  const [drillTitle, setDrillTitle] = useState('Practice');
   const [drillMode, setDrillMode] = useState<PracticeDrillMode>('mixed');
   const [drillPhrases, setDrillPhrases] = useState<TravelPhrase[]>([]);
   const [drillCategoryKey, setDrillCategoryKey] = useState<string>('basics');
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<any[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
 
   const allPhrases = useMemo(() => survivalService.getAllPhrases(), []);
 
@@ -117,38 +173,9 @@ export default function LearnScreen() {
     return ids;
   }, [savedCompleted, practicedPhrases]);
 
-  const dailyPhraseGoal = useMemo(() => {
-    const found = (dailyGoals || []).find((g: any) => g.type === 'phrases');
-    return {
-      current: found?.current ?? Math.min(5, masteredIdSet.size),
-      target: found?.target ?? 5,
-    };
-  }, [dailyGoals, masteredIdSet.size]);
-
-  const handleSearchChange = (text: string) => {
-    setSearchQuery(text);
-    if (!text.trim()) {
-      setSearchResults([]);
-      return;
-    }
-
-    setIsSearching(true);
-    fetch(`${getApiBaseUrl()}/api/v1/phrases/search?q=${encodeURIComponent(text.trim())}`)
-      .then((res) => res.json())
-      .then((data) => {
-        setIsSearching(false);
-        if (data && data.results) {
-          setSearchResults(data.results);
-        }
-      })
-      .catch(() => {
-        setIsSearching(false);
-      });
-  };
-
   useEffect(() => {
     if (params.category) {
-      setSelectedCategory(params.category);
+      setReadingCategory(params.category);
     }
   }, [params.category]);
 
@@ -157,6 +184,22 @@ export default function LearnScreen() {
       if (cats && cats.length > 0) setCategoriesList(cats);
     });
   }, []);
+
+  const categories = categoriesList;
+  const packs = survivalService.getPacks();
+
+  // Determine the current frontier unit (first unit not yet 100% mastered)
+  const currentFrontierIndex = useMemo(() => {
+    for (let i = 0; i < categories.length; i += 1) {
+      const list = survivalService.getPhrasesByCategory(categories[i].id);
+      const done = list.filter((p) => masteredIdSet.has(p.id)).length;
+      if (done < list.length) return i;
+    }
+    return 0;
+  }, [categories, masteredIdSet]);
+
+  const activeSpineUnitId =
+    focusedUnitId || categories[currentFrontierIndex]?.id || 'basics';
 
   const [playingPhraseId, setPlayingPhraseId] = useState<string | null>(null);
   const [speechRate, setSpeechRate] = useState<number>(0.88);
@@ -172,30 +215,14 @@ export default function LearnScreen() {
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const scoreAnim = useRef(new Animated.Value(0)).current;
 
-  const categories = categoriesList;
-  const packs = survivalService.getPacks();
-
-  const activeCategoryObj: TravelCategory | undefined = selectedCategory
-    ? survivalService.getCategoryById(selectedCategory) ||
-      categories.find((c) => c.id === selectedCategory)
+  const activeCategoryObj: TravelCategory | undefined = readingCategory
+    ? survivalService.getCategoryById(readingCategory) ||
+      categories.find((c) => c.id === readingCategory)
     : undefined;
 
-  const categoryPhrases: TravelPhrase[] = selectedCategory
-    ? survivalService.getPhrasesByCategory(selectedCategory)
+  const categoryPhrases: TravelPhrase[] = readingCategory
+    ? survivalService.getPhrasesByCategory(readingCategory)
     : [];
-
-  const recommendedUnit = useMemo(() => {
-    for (const cat of categories) {
-      const list = survivalService.getPhrasesByCategory(cat.id);
-      const done = list.filter((p) => masteredIdSet.has(p.id)).length;
-      if (done < list.length) {
-        return { cat, done, total: list.length, phrases: list };
-      }
-    }
-    const first = categories[0];
-    const list = first ? survivalService.getPhrasesByCategory(first.id) : allPhrases;
-    return { cat: first, done: list.length, total: list.length, phrases: list };
-  }, [categories, masteredIdSet, allPhrases]);
 
   useEffect(() => {
     if (isRecording) {
@@ -221,7 +248,7 @@ export default function LearnScreen() {
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     HapticsManager.light();
-    setTimeout(() => setRefreshing(false), 600);
+    setTimeout(() => setRefreshing(false), 500);
   }, []);
 
   const launchDrillSession = (options: {
@@ -235,20 +262,11 @@ export default function LearnScreen() {
     setPlayingPhraseId(null);
     setDrillTitle(options.title);
     setDrillMode(options.mode);
-    setDrillPhrases(options.phrases.length > 0 ? options.phrases : allPhrases.slice(0, 8));
+    setDrillPhrases(
+      options.phrases.length > 0 ? options.phrases : allPhrases.slice(0, 8)
+    );
     setDrillCategoryKey(options.categoryKey || 'mixed');
     setDrillVisible(true);
-  };
-
-  const handleLaunchRecommended = () => {
-    if (recommendedUnit?.cat) {
-      launchDrillSession({
-        title: recommendedUnit.cat.label,
-        mode: 'mixed',
-        phrases: recommendedUnit.phrases,
-        categoryKey: recommendedUnit.cat.id,
-      });
-    }
   };
 
   const handleDrillComplete = (res: PracticeSessionResult) => {
@@ -262,16 +280,16 @@ export default function LearnScreen() {
     }
   };
 
-  const handleOpenCategory = (catId: string) => {
+  const handleOpenPhraseList = (catId: string) => {
     HapticsManager.light();
-    setSelectedCategory(catId);
+    setReadingCategory(catId);
   };
 
-  const handleBackToCategories = () => {
+  const handleBackToPath = () => {
     HapticsManager.light();
     ttsService.stop();
     setPlayingPhraseId(null);
-    setSelectedCategory(null);
+    setReadingCategory(null);
     try {
       router.setParams({ category: '' });
     } catch (_e) {}
@@ -329,7 +347,7 @@ export default function LearnScreen() {
       toggleDownloadPack(packId);
       setDownloadingPackId(null);
       HapticsManager.success();
-    }, 1000);
+    }, 900);
   };
 
   const openPronunciationPractice = (phrase: TravelPhrase) => {
@@ -430,105 +448,12 @@ export default function LearnScreen() {
     });
   };
 
-  const weakSpotPhrases = useMemo(() => {
-    const weak = allPhrases.filter((p) => {
-      const rec = (practicedPhrases || {})[p.id];
-      return !rec || (rec.lastScore || 0) < 85;
-    });
-    return weak.length > 0 ? weak : survivalService.getPhrasesByCategory('basics');
-  }, [allPhrases, practicedPhrases]);
-
-  const practiceModules = [
-    {
-      id: 'smart_mix',
-      title: 'Daily Mixed Round',
-      desc: '6 varied exercises combining listening, word tiles, and quick recall.',
-      badge: '2 MIN',
-      tagBg: T.yellow,
-      icon: <Zap size={20} color={T.slate} strokeWidth={2.5} />,
-      onStart: handleLaunchRecommended,
-    },
-    {
-      id: 'phrase_builder',
-      title: 'Phrase Builder',
-      desc: 'Snap together Japanese sentence chunks tile-by-tile.',
-      badge: 'TILES',
-      tagBg: T.mint,
-      icon: <Puzzle size={20} color={T.slate} strokeWidth={2.5} />,
-      onStart: () =>
-        launchDrillSession({
-          title: 'Phrase Builder',
-          mode: 'builder',
-          phrases: allPhrases.filter((p) => (p.chunks?.length || 0) >= 2),
-          categoryKey: 'builder',
-        }),
-    },
-    {
-      id: 'listening_ear',
-      title: 'Listening Ear',
-      desc: 'Train comprehension with normal and slow-speed spoken Japanese.',
-      badge: 'AUDIO',
-      tagBg: T.pink,
-      icon: <Ear size={20} color={T.slate} strokeWidth={2.5} />,
-      onStart: () =>
-        launchDrillSession({
-          title: 'Listening Ear',
-          mode: 'listening',
-          phrases: allPhrases,
-          categoryKey: 'listening',
-        }),
-    },
-    {
-      id: 'match_pairs',
-      title: 'Match Pairs',
-      desc: 'Connect Japanese expressions to English meanings on a 4x2 grid.',
-      badge: 'PAIRS',
-      tagBg: T.violetSoft,
-      icon: <Layers size={20} color={T.slate} strokeWidth={2.5} />,
-      onStart: () =>
-        launchDrillSession({
-          title: 'Match Pairs',
-          mode: 'match',
-          phrases: allPhrases,
-          categoryKey: 'match',
-        }),
-    },
-    {
-      id: 'speaking_round',
-      title: 'Speak Out Loud',
-      desc: 'Say essential basic expressions aloud with live speech scoring.',
-      badge: 'VOICE',
-      tagBg: T.yellow,
-      icon: <Mic size={20} color={T.slate} strokeWidth={2.5} />,
-      onStart: () =>
-        launchDrillSession({
-          title: 'Speak Out Loud',
-          mode: 'speaking',
-          phrases: survivalService.getPhrasesByCategory('basics'),
-          categoryKey: 'speaking',
-        }),
-    },
-    {
-      id: 'weak_spots',
-      title: 'Unmastered Review',
-      desc: `${weakSpotPhrases.length} phrases queued for targeted reinforcement.`,
-      badge: 'REVIEW',
-      tagBg: T.mint,
-      icon: <Target size={20} color={T.slate} strokeWidth={2.5} />,
-      onStart: () =>
-        launchDrillSession({
-          title: 'Unmastered Review',
-          mode: 'mixed',
-          phrases: weakSpotPhrases,
-          categoryKey: 'weak_spots',
-        }),
-    },
-  ];
-
-  const goalPct = Math.min(
-    100,
-    Math.round((dailyPhraseGoal.current / Math.max(1, dailyPhraseGoal.target)) * 100)
-  );
+  const completedUnitsCount = useMemo(() => {
+    return categories.filter((c) => {
+      const list = survivalService.getPhrasesByCategory(c.id);
+      return list.length > 0 && list.every((p) => masteredIdSet.has(p.id));
+    }).length;
+  }, [categories, masteredIdSet]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -545,616 +470,753 @@ export default function LearnScreen() {
             />
           }
         >
-          {/* ── Top Header ── */}
-          {!selectedCategory ? (
-            <View style={styles.header}>
-              <View>
-                <Text style={styles.headerTitle}>Learn</Text>
-                <Text style={styles.headerSub}>
-                  Japanese for {trip?.destination || 'Tokyo'}
-                </Text>
-              </View>
-              <View style={styles.statsBar}>
-                <View style={[styles.statPill, { backgroundColor: T.yellow }]}>
-                  <Flame size={13} color={T.slate} strokeWidth={2.6} />
-                  <Text style={styles.statPillText}>{streak}</Text>
-                </View>
-                <View style={[styles.statPill, { backgroundColor: T.violetSoft }]}>
-                  <Zap size={13} color={T.slate} strokeWidth={2.6} />
-                  <Text style={styles.statPillText}>{xp} XP</Text>
-                </View>
-              </View>
-            </View>
-          ) : (
-            <View style={styles.detailHeader}>
-              <TouchableOpacity style={styles.backBtn} onPress={handleBackToCategories}>
-                <ArrowLeft size={15} color={T.slate} strokeWidth={2.6} />
-                <Text style={styles.backBtnText}>All Units</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.speedPill} onPress={toggleSpeechSpeed}>
-                <Gauge size={13} color={T.slate} strokeWidth={2.4} />
-                <Text style={styles.speedPillText}>{speechRate}x</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* ── Playful Geometric Violet Hero Lesson Poster ── */}
-          {!selectedCategory && recommendedUnit?.cat && (
-            <View style={styles.heroPoster}>
-              <GeoDecorator variant="learn" />
-
-              <View style={styles.heroTopRow}>
-                <StickerBadge
-                  label={`UP NEXT · ${recommendedUnit.cat.levelTag || 'UNIT 1'}`}
-                  bg={T.yellow}
-                  tilt={-1.5}
-                />
-                <View style={styles.goalMiniPill}>
-                  <Text style={styles.goalMiniText}>
-                    Goal {dailyPhraseGoal.current}/{dailyPhraseGoal.target}
+          {!readingCategory ? (
+            <>
+              {/* ── Clean Top Header ── */}
+              <View style={styles.header}>
+                <View>
+                  <Text style={styles.headerTitle}>Learn</Text>
+                  <Text style={styles.headerSub}>
+                    {trip?.destination || 'Tokyo'} · {masteredIdSet.size} of{' '}
+                    {allPhrases.length} phrases
                   </Text>
                 </View>
-              </View>
 
-              <Text style={styles.heroTitle}>{recommendedUnit.cat.label}</Text>
-              <Text style={styles.heroDesc} numberOfLines={2}>
-                {recommendedUnit.cat.description}
-              </Text>
-
-              <View style={styles.heroProgressTrack}>
-                <View
-                  style={[
-                    styles.heroProgressFill,
-                    { width: `${Math.max(10, goalPct)}%` },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.heroActions}>
-                <AnimatedPressable
-                  style={styles.heroYellowCta}
-                  onPress={handleLaunchRecommended}
-                >
-                  <Text style={styles.heroYellowCtaText}>Start Lesson</Text>
-                  <View style={styles.ctaArrowDot}>
-                    <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.8} />
-                  </View>
-                </AnimatedPressable>
-
-                <AnimatedPressable
-                  style={styles.heroWhiteBtn}
-                  onPress={() => handleOpenCategory(recommendedUnit.cat.id)}
-                >
-                  <Text style={styles.heroWhiteBtnText}>Phrases</Text>
-                </AnimatedPressable>
-              </View>
-            </View>
-          )}
-
-          {/* ── Chunky Pill Segmented Control ── */}
-          {!selectedCategory && (
-            <View style={styles.segmentedTrack}>
-              {(
-                [
-                  { key: 'categories', label: 'Curriculum', bg: T.yellow },
-                  { key: 'practice', label: 'Practice Lab', bg: T.mint },
-                  { key: 'packs', label: 'Offline', bg: T.pink },
-                ] as const
-              ).map((tab) => {
-                const active = activeTab === tab.key;
-                return (
+                <View style={styles.headerRight}>
                   <TouchableOpacity
-                    key={tab.key}
-                    style={[
-                      styles.segmentItem,
-                      active && [styles.segmentItemActive, { backgroundColor: tab.bg }],
-                    ]}
+                    style={styles.iconPillBtn}
                     onPress={() => {
                       HapticsManager.light();
-                      setActiveTab(tab.key);
+                      setOfflineModalVisible(true);
                     }}
                   >
-                    <Text
-                      style={[styles.segmentLabel, active && styles.segmentLabelActive]}
-                    >
-                      {tab.label}
-                    </Text>
+                    <Download size={14} color={T.slate} strokeWidth={2.5} />
+                    <Text style={styles.iconPillText}>Offline</Text>
                   </TouchableOpacity>
-                );
-              })}
-            </View>
-          )}
 
-          {/* ── Search Pill on Curriculum ── */}
-          {!selectedCategory && activeTab === 'categories' && (
-            <View style={styles.searchBox}>
-              <View style={styles.searchDot}>
-                <Search size={14} color={T.slate} strokeWidth={2.5} />
-              </View>
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search phrases (please, water, train)..."
-                placeholderTextColor={T.slateMuted}
-                value={searchQuery}
-                onChangeText={handleSearchChange}
-              />
-              {isSearching && <ActivityIndicator size="small" color={T.violet} />}
-              {searchQuery.length > 0 && !isSearching && (
-                <TouchableOpacity onPress={() => handleSearchChange('')}>
-                  <X size={16} color={T.slate} strokeWidth={2.5} />
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
-
-          {/* ── Search Results ── */}
-          {!selectedCategory &&
-            activeTab === 'categories' &&
-            searchQuery.trim().length > 0 && (
-              <View style={{ gap: 11, marginBottom: 20 }}>
-                <StickerBadge
-                  label={`${searchResults.length} PHRASE MATCHES`}
-                  bg={T.mint}
-                />
-                {searchResults.map((item, idx) => (
-                  <View key={item.id || idx} style={styles.cleanPhraseRow}>
-                    <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text style={styles.rowCategoryTag}>
-                        {(item.category || 'phrase').toUpperCase()}
-                      </Text>
-                      <Text style={styles.rowJapanese}>{item.japanese}</Text>
-                      <Text style={styles.rowEnglish}>{item.english}</Text>
-                      <Text style={styles.rowPhonetic}>{item.pronunciation}</Text>
-                    </View>
-                    <TouchableOpacity
-                      style={styles.yellowAudioCircle}
-                      onPress={() => {
-                        HapticsManager.light();
-                        ttsService.speak(item.audio_text || item.japanese, {
-                          language: 'ja',
-                          rate: speechRate,
-                        });
-                      }}
-                    >
-                      <Volume2 size={16} color={T.slate} strokeWidth={2.5} />
-                    </TouchableOpacity>
+                  <View style={[styles.statPill, { backgroundColor: T.yellow }]}>
+                    <Flame size={13} color={T.slate} strokeWidth={2.6} />
+                    <Text style={styles.statPillText}>{streak}</Text>
                   </View>
-                ))}
-              </View>
-            )}
 
-          {/* ── Curriculum Units ── */}
-          {!selectedCategory &&
-            activeTab === 'categories' &&
-            searchQuery.trim().length === 0 && (
-              <View style={styles.unitsList}>
-                <View style={styles.listHeaderRow}>
-                  <Text style={styles.sectionHeading}>Learning Path</Text>
-                  <Text style={styles.masteredSummary}>
-                    {masteredIdSet.size}/{allPhrases.length} mastered
+                  <View style={[styles.statPill, { backgroundColor: T.violetSoft }]}>
+                    <Zap size={13} color={T.slate} strokeWidth={2.6} />
+                    <Text style={styles.statPillText}>{xp}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* ── Master Course Milestone Line (9 Connected Level Dots) ── */}
+              <View style={styles.masterLineCard}>
+                <View style={styles.masterLineLabelsRow}>
+                  <Text style={styles.masterLineTitle}>
+                    Level {Math.min(categories.length, currentFrontierIndex + 1)} of{' '}
+                    {categories.length}
+                  </Text>
+                  <Text style={styles.masterLineMeta}>
+                    {completedUnitsCount} completed
                   </Text>
                 </View>
 
+                <View style={styles.milestoneTrackRow}>
+                  {categories.map((cat, idx) => {
+                    const list = survivalService.getPhrasesByCategory(cat.id);
+                    const done = list.filter((p) => masteredIdSet.has(p.id)).length;
+                    const isDone = list.length > 0 && done >= list.length;
+                    const isCurrent = idx === currentFrontierIndex;
+                    const isPartial = done > 0 && !isDone;
+                    const prevDone =
+                      idx > 0 &&
+                      survivalService
+                        .getPhrasesByCategory(categories[idx - 1].id)
+                        .every((p) => masteredIdSet.has(p.id));
+
+                    return (
+                      <React.Fragment key={`ms_${cat.id}`}>
+                        {idx > 0 && (
+                          <View
+                            style={[
+                              styles.milestoneConnectorLine,
+                              prevDone && styles.milestoneConnectorDone,
+                            ]}
+                          />
+                        )}
+                        <TouchableOpacity
+                          onPress={() => {
+                            HapticsManager.light();
+                            setFocusedUnitId(cat.id);
+                          }}
+                          style={[
+                            styles.milestoneDot,
+                            isDone && styles.milestoneDotDone,
+                            isPartial && styles.milestoneDotPartial,
+                            isCurrent && styles.milestoneDotCurrent,
+                          ]}
+                        />
+                      </React.Fragment>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* ── Vertical Line-Connected Progressive Pathway ── */}
+              <View style={styles.pathwayWrapper}>
                 {categories.map((cat, idx) => {
-                  const isPackDownloaded = downloadedPacks.includes(cat.packId);
                   const phrasesInCat = survivalService.getPhrasesByCategory(cat.id);
                   const totalInCat = phrasesInCat.length || cat.phraseCount || 5;
                   const masteredInCat = phrasesInCat.filter((p) =>
                     masteredIdSet.has(p.id)
                   ).length;
-                  const masteryPct = Math.min(
-                    100,
-                    Math.round((masteredInCat / Math.max(1, totalInCat)) * 100)
+                  const doing = getDoingStage(masteredInCat, totalInCat);
+                  const isComplete = doing.level === 3;
+                  const isFrontier = idx === currentFrontierIndex;
+                  const isExpanded = activeSpineUnitId === cat.id;
+                  const isLast = idx === categories.length - 1;
+                  const isOfflineCached = downloadedPacks.includes(cat.packId);
+                  const stageHeading = STAGE_HEADERS[idx];
+
+                  // Node geometric fill & shape rotation (Circle -> Squircle -> Diamond -> Pill)
+                  const nodeBg = isComplete
+                    ? T.mint
+                    : isFrontier
+                    ? T.yellow
+                    : isExpanded
+                    ? T.violetSoft
+                    : T.white;
+                  const nodeRadius =
+                    idx % 3 === 0 ? 24 : idx % 3 === 1 ? 15 : 18;
+
+                  const lineRatio = Math.min(
+                    1,
+                    masteredInCat / Math.max(1, totalInCat)
                   );
 
                   return (
-                    <View key={cat.id} style={styles.unitCard}>
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        style={styles.unitMainRow}
-                        onPress={() => handleOpenCategory(cat.id)}
-                      >
-                        <GeometricBadgeTile index={idx} size={50}>
-                          <Text style={styles.unitEmoji}>{cat.icon}</Text>
-                        </GeometricBadgeTile>
-
-                        <View style={styles.unitTextCol}>
-                          <View style={styles.unitMetaTop}>
-                            <View
-                              style={[
-                                styles.unitStepBadge,
-                                idx === 0 && { backgroundColor: T.yellow },
-                              ]}
-                            >
-                              <Text style={styles.unitStepLabel}>
-                                {idx === 0 ? 'FOUNDATION' : `UNIT ${idx}`}
-                              </Text>
-                            </View>
-                            {isPackDownloaded && (
-                              <View style={styles.offlineMiniTag}>
-                                <WifiOff size={10} color={T.slate} strokeWidth={2.5} />
-                              </View>
-                            )}
-                          </View>
-                          <Text style={styles.unitTitle}>{cat.label}</Text>
-                          <Text style={styles.unitDesc} numberOfLines={1}>
-                            {cat.description}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-
-                      <View style={styles.unitBottomBar}>
-                        <View style={styles.unitProgressCol}>
-                          <View style={styles.unitBarTrack}>
-                            <View
-                              style={[
-                                styles.unitBarFill,
-                                { width: `${masteryPct}%` },
-                              ]}
-                            />
-                          </View>
-                          <Text style={styles.unitCountLabel}>
-                            {masteredInCat}/{totalInCat} phrases
-                          </Text>
-                        </View>
-
-                        <View style={styles.unitActionsGroup}>
-                          <TouchableOpacity
-                            style={styles.studyPillBtn}
-                            onPress={() => handleOpenCategory(cat.id)}
-                          >
-                            <Text style={styles.studyPillText}>Study</Text>
-                          </TouchableOpacity>
-
-                          <AnimatedPressable
-                            style={styles.practicePillBtn}
-                            onPress={() =>
-                              launchDrillSession({
-                                title: cat.label,
-                                mode: 'mixed',
-                                phrases: phrasesInCat,
-                                categoryKey: cat.id,
-                              })
-                            }
-                          >
-                            <Text style={styles.practicePillText}>Practice</Text>
-                          </AnimatedPressable>
-                        </View>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-
-          {/* ── Practice Lab Tab ── */}
-          {!selectedCategory && activeTab === 'practice' && (
-            <View style={{ gap: 12 }}>
-              <Text style={styles.sectionHeading}>Interactive Drills</Text>
-
-              {practiceModules.map((m, idx) => (
-                <AnimatedPressable
-                  key={m.id}
-                  style={styles.moduleCard}
-                  onPress={m.onStart}
-                >
-                  <GeometricBadgeTile index={idx} size={48}>
-                    {m.icon}
-                  </GeometricBadgeTile>
-                  <View style={{ flex: 1, paddingHorizontal: 13 }}>
-                    <View style={styles.moduleTitleRow}>
-                      <Text style={styles.moduleTitle}>{m.title}</Text>
-                      <View style={[styles.moduleTag, { backgroundColor: m.tagBg }]}>
-                        <Text style={styles.moduleTagText}>{m.badge}</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.moduleDesc}>{m.desc}</Text>
-                  </View>
-                  <View style={styles.goCircleDark}>
-                    <ChevronRight size={16} color="#FFFFFF" strokeWidth={2.8} />
-                  </View>
-                </AnimatedPressable>
-              ))}
-            </View>
-          )}
-
-          {/* ── Unit Detail View ── */}
-          {selectedCategory && activeCategoryObj && (
-            <View>
-              <View style={styles.unitDetailHero}>
-                <GeoDecorator variant="card" />
-                <View style={styles.unitDetailTop}>
-                  <GeometricBadgeTile index={0} size={52}>
-                    <Text style={{ fontSize: 24 }}>{activeCategoryObj.icon}</Text>
-                  </GeometricBadgeTile>
-                  <View style={{ flex: 1, paddingLeft: 13, paddingRight: 36 }}>
-                    <Text style={styles.unitDetailTitle}>
-                      {activeCategoryObj.label}
-                    </Text>
-                    <Text style={styles.unitDetailSub}>
-                      {activeCategoryObj.description}
-                    </Text>
-                  </View>
-                </View>
-
-                <AnimatedPressable
-                  style={styles.startUnitDrillBtn}
-                  onPress={() =>
-                    launchDrillSession({
-                      title: activeCategoryObj.label,
-                      mode: 'mixed',
-                      phrases: categoryPhrases,
-                      categoryKey: activeCategoryObj.id,
-                    })
-                  }
-                >
-                  <Zap size={16} color={T.slate} strokeWidth={2.6} />
-                  <Text style={styles.startUnitDrillText}>
-                    Practice Unit ({categoryPhrases.length} Phrases)
-                  </Text>
-                </AnimatedPressable>
-
-                <View style={styles.drillChipsRow}>
-                  <TouchableOpacity
-                    style={styles.drillModeChip}
-                    onPress={() =>
-                      launchDrillSession({
-                        title: `${activeCategoryObj.label} · Builder`,
-                        mode: 'builder',
-                        phrases: categoryPhrases,
-                        categoryKey: activeCategoryObj.id,
-                      })
-                    }
-                  >
-                    <Puzzle size={13} color={T.slate} strokeWidth={2.4} />
-                    <Text style={styles.drillModeChipText}>Builder</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.drillModeChip}
-                    onPress={() =>
-                      launchDrillSession({
-                        title: `${activeCategoryObj.label} · Listening`,
-                        mode: 'listening',
-                        phrases: categoryPhrases,
-                        categoryKey: activeCategoryObj.id,
-                      })
-                    }
-                  >
-                    <Ear size={13} color={T.slate} strokeWidth={2.4} />
-                    <Text style={styles.drillModeChipText}>Listening</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.drillModeChip}
-                    onPress={() =>
-                      launchDrillSession({
-                        title: `${activeCategoryObj.label} · Match`,
-                        mode: 'match',
-                        phrases: categoryPhrases,
-                        categoryKey: activeCategoryObj.id,
-                      })
-                    }
-                  >
-                    <Layers size={13} color={T.slate} strokeWidth={2.4} />
-                    <Text style={styles.drillModeChipText}>Match</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.drillModeChip,
-                      downloadedPacks.includes(activeCategoryObj.packId) && {
-                        backgroundColor: T.mint,
-                      },
-                    ]}
-                    onPress={() => handleStartDownloadPack(activeCategoryObj.packId)}
-                    disabled={downloadingPackId === activeCategoryObj.packId}
-                  >
-                    {downloadedPacks.includes(activeCategoryObj.packId) ? (
-                      <>
-                        <Check size={13} color={T.slate} strokeWidth={2.8} />
-                        <Text style={styles.drillModeChipText}>Saved</Text>
-                      </>
-                    ) : (
-                      <>
-                        <Download size={13} color={T.slate} strokeWidth={2.4} />
-                        <Text style={styles.drillModeChipText}>
-                          {downloadingPackId === activeCategoryObj.packId
-                            ? '...'
-                            : 'Offline'}
-                        </Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <View style={{ gap: 12 }}>
-                {categoryPhrases.map((phrase) => {
-                  const isChecked = masteredIdSet.has(phrase.id);
-                  const isPlaying = playingPhraseId === phrase.id;
-                  const isExpanded = expandedPhraseIds.includes(phrase.id);
-                  const disp = splitPhraseDisplay(phrase.text);
-                  const hasDetails = Boolean(
-                    (phrase.chunks && phrase.chunks.length > 0) || phrase.tip
-                  );
-
-                  return (
-                    <View
-                      key={phrase.id}
-                      style={[
-                        styles.phraseItemCard,
-                        isPlaying && { backgroundColor: T.yellowSoft },
-                      ]}
-                    >
-                      <View style={styles.phraseItemMain}>
-                        <TouchableOpacity
-                          style={styles.masterCheckHit}
-                          onPress={() => togglePhraseCheck(phrase.id)}
-                        >
-                          <View
-                            style={[
-                              styles.masterCheckCircle,
-                              isChecked && styles.masterCheckCircleDone,
-                            ]}
-                          >
-                            {isChecked && (
-                              <Check size={13} color={T.slate} strokeWidth={3} />
-                            )}
-                          </View>
-                        </TouchableOpacity>
-
-                        <View style={{ flex: 1, paddingRight: 10 }}>
-                          <Text style={styles.phraseScriptText}>{disp.japanese}</Text>
-                          {disp.romaji !== disp.japanese && (
-                            <Text style={styles.phraseRomajiText}>{disp.romaji}</Text>
-                          )}
-                          <Text style={styles.phraseTranslationText}>
-                            {phrase.translation}
-                          </Text>
-                          <Text style={styles.phrasePhoneticText}>
-                            {phrase.pronunciation}
-                          </Text>
-                        </View>
-
-                        <View style={styles.phraseControlsCol}>
-                          <TouchableOpacity
-                            style={[
-                              styles.yellowAudioCircle,
-                              isPlaying && { backgroundColor: T.violet },
-                            ]}
-                            onPress={() => handleToggleSound(phrase)}
-                          >
-                            {isPlaying ? (
-                              <VolumeX size={15} color="#FFFFFF" strokeWidth={2.5} />
-                            ) : (
-                              <Volume2 size={15} color={T.slate} strokeWidth={2.5} />
-                            )}
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={styles.slowCircleBtn}
-                            onPress={() => handleToggleSound(phrase, 0.62)}
-                          >
-                            <Text style={styles.slowMicroText}>0.6x</Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={styles.pinkMicCircle}
-                            onPress={() => openPronunciationPractice(phrase)}
-                          >
-                            <Mic size={14} color={T.slate} strokeWidth={2.5} />
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-
-                      {hasDetails && (
-                        <View style={styles.breakdownFooter}>
-                          <TouchableOpacity
-                            style={styles.breakdownHeaderBtn}
-                            onPress={() => toggleBreakdown(phrase.id)}
-                          >
-                            <Text style={styles.breakdownHeaderText}>
-                              {isExpanded ? 'Hide breakdown' : 'Word breakdown & tip'}
-                            </Text>
-                            {isExpanded ? (
-                              <ChevronUp size={14} color={T.slate} strokeWidth={2.5} />
-                            ) : (
-                              <ChevronDown size={14} color={T.slate} strokeWidth={2.5} />
-                            )}
-                          </TouchableOpacity>
-
-                          {isExpanded && (
-                            <View style={styles.breakdownContent}>
-                              {phrase.chunks && phrase.chunks.length > 0 && (
-                                <View style={styles.chunksWrap}>
-                                  {phrase.chunks.map((chunk, cIdx) => (
-                                    <TouchableOpacity
-                                      key={`${phrase.id}_c_${cIdx}`}
-                                      style={styles.chunkCard}
-                                      onPress={() => {
-                                        HapticsManager.light();
-                                        ttsService.speak(chunk.script, {
-                                          language: 'ja',
-                                          rate: 0.85,
-                                        });
-                                      }}
-                                    >
-                                      <Text style={styles.chunkScriptText}>
-                                        {chunk.script}
-                                      </Text>
-                                      <Text style={styles.chunkRomajiText}>
-                                        {chunk.romaji}
-                                      </Text>
-                                      <Text style={styles.chunkMeaningText}>
-                                        {chunk.meaning}
-                                      </Text>
-                                    </TouchableOpacity>
-                                  ))}
-                                </View>
-                              )}
-                              {phrase.tip ? (
-                                <View style={styles.tipPillBox}>
-                                  <Text style={styles.usageTipText}>{phrase.tip}</Text>
-                                </View>
-                              ) : null}
-                            </View>
-                          )}
+                    <View key={cat.id}>
+                      {/* Architectural Stage Rule Line */}
+                      {stageHeading && (
+                        <View style={styles.stageRuleRow}>
+                          <Text style={styles.stageRuleLabel}>{stageHeading}</Text>
+                          <View style={styles.stageRuleLine} />
                         </View>
                       )}
+
+                      <View style={styles.pathRow}>
+                        {/* ── Left Geometric Spine: Node + Progress Ring + Vertical Connector Line ── */}
+                        <View style={styles.spineCol}>
+                          <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={() => {
+                              HapticsManager.light();
+                              setFocusedUnitId(cat.id);
+                            }}
+                            style={styles.nodeTouchWrap}
+                          >
+                            {/* Outer SVG Circular Progress Line around Node */}
+                            <Svg
+                              width={58}
+                              height={58}
+                              viewBox="0 0 58 58"
+                              style={styles.nodeRingSvg}
+                            >
+                              <Circle
+                                cx={29}
+                                cy={29}
+                                r={26}
+                                stroke="#E2E8F0"
+                                strokeWidth={2.5}
+                                fill="none"
+                              />
+                              {lineRatio > 0 && (
+                                <Circle
+                                  cx={29}
+                                  cy={29}
+                                  r={26}
+                                  stroke={isComplete ? T.mintDark : T.violet}
+                                  strokeWidth={3}
+                                  fill="none"
+                                  strokeDasharray={`${Math.round(163 * lineRatio)} 163`}
+                                  strokeLinecap="round"
+                                  transform="rotate(-90 29 29)"
+                                />
+                              )}
+                            </Svg>
+
+                            <View
+                              style={[
+                                styles.geoNode,
+                                {
+                                  backgroundColor: nodeBg,
+                                  borderRadius: nodeRadius,
+                                },
+                                (isExpanded || isFrontier) && styles.geoNodeElevated,
+                              ]}
+                            >
+                              {isComplete ? (
+                                <Check size={20} color={T.slate} strokeWidth={3} />
+                              ) : (
+                                getUnitVectorIcon(cat.id, T.slate, 19)
+                              )}
+                            </View>
+                          </TouchableOpacity>
+
+                          {/* Vertical SVG Connector Line to Next Level */}
+                          {!isLast && (
+                            <View style={styles.connectorWrap}>
+                              <Svg width={12} height="100%" style={styles.connectorSvg}>
+                                {isComplete ? (
+                                  <Line
+                                    x1={6}
+                                    y1={0}
+                                    x2={6}
+                                    y2="100%"
+                                    stroke={T.slate}
+                                    strokeWidth={2.5}
+                                  />
+                                ) : doing.level > 0 ? (
+                                  <>
+                                    <Line
+                                      x1={6}
+                                      y1={0}
+                                      x2={6}
+                                      y2="100%"
+                                      stroke="#CBD5E1"
+                                      strokeWidth={2.5}
+                                      strokeDasharray="5, 5"
+                                    />
+                                    <Line
+                                      x1={6}
+                                      y1={0}
+                                      x2={6}
+                                      y2={`${Math.round(lineRatio * 100)}%`}
+                                      stroke={T.violet}
+                                      strokeWidth={3}
+                                    />
+                                  </>
+                                ) : (
+                                  <Line
+                                    x1={6}
+                                    y1={0}
+                                    x2={6}
+                                    y2="100%"
+                                    stroke="#CBD5E1"
+                                    strokeWidth={2.2}
+                                    strokeDasharray="5, 5"
+                                  />
+                                )}
+                              </Svg>
+                            </View>
+                          )}
+                        </View>
+
+                        {/* ── Right Level Content + Segmented "Level of Doing" Lines ── */}
+                        <View
+                          style={[
+                            styles.levelContentCol,
+                            !isLast && { paddingBottom: isExpanded ? 24 : 20 },
+                          ]}
+                        >
+                          <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={() => {
+                              HapticsManager.light();
+                              setFocusedUnitId(cat.id);
+                            }}
+                            style={[
+                              styles.levelHeaderBox,
+                              isExpanded && styles.levelHeaderBoxActive,
+                            ]}
+                          >
+                            <View style={styles.levelTopLineRow}>
+                              <Text style={styles.levelIndexNum}>
+                                {String(idx + 1).padStart(2, '0')}
+                              </Text>
+                              <Text style={styles.levelTitleText} numberOfLines={1}>
+                                {cat.label}
+                              </Text>
+                              {isOfflineCached && (
+                                <WifiOff
+                                  size={12}
+                                  color={T.mintDark}
+                                  strokeWidth={2.4}
+                                />
+                              )}
+                            </View>
+
+                            {/* Segmented Phrase-by-Phrase Progress Lines (1 line segment per phrase) */}
+                            <View style={styles.phraseSegmentsRow}>
+                              {phrasesInCat.map((p) => {
+                                const done = masteredIdSet.has(p.id);
+                                return (
+                                  <View
+                                    key={`seg_${p.id}`}
+                                    style={[
+                                      styles.phraseLineSegment,
+                                      done && {
+                                        backgroundColor: isComplete
+                                          ? T.mint
+                                          : T.violet,
+                                      },
+                                    ]}
+                                  />
+                                );
+                              })}
+                            </View>
+
+                            {/* 3-Tier "Level of Doing" Status Line */}
+                            <View style={styles.doingMetaRow}>
+                              <View style={styles.doingTierLines}>
+                                {[1, 2, 3].map((tier) => (
+                                  <View
+                                    key={tier}
+                                    style={[
+                                      styles.doingTierTick,
+                                      doing.level >= tier && {
+                                        backgroundColor: doing.lineColor,
+                                        borderColor: T.slate,
+                                      },
+                                    ]}
+                                  />
+                                ))}
+                                <Text style={styles.doingStageText}>
+                                  {doing.label}
+                                </Text>
+                              </View>
+                              <Text style={styles.doingFractionText}>
+                                {masteredInCat}/{totalInCat}
+                              </Text>
+                            </View>
+
+                            {/* Expanded Progressive Action Drawer for Active / Selected Level */}
+                            {isExpanded && (
+                              <View style={styles.expandedDrawer}>
+                                <Text style={styles.expandedDesc}>
+                                  {cat.description}
+                                </Text>
+
+                                {/* 3 Linear Steps of Doing This Level */}
+                                <View style={styles.stepLinesList}>
+                                  <TouchableOpacity
+                                    style={styles.stepLineItem}
+                                    onPress={() => handleOpenPhraseList(cat.id)}
+                                  >
+                                    <View
+                                      style={[
+                                        styles.stepLineBar,
+                                        { backgroundColor: T.yellow },
+                                      ]}
+                                    />
+                                    <BookOpen
+                                      size={14}
+                                      color={T.slate}
+                                      strokeWidth={2.4}
+                                    />
+                                    <Text style={styles.stepLineText}>
+                                      1. Read & listen to phrases
+                                    </Text>
+                                    <ArrowRight
+                                      size={13}
+                                      color={T.slateMuted}
+                                      strokeWidth={2.4}
+                                    />
+                                  </TouchableOpacity>
+
+                                  <TouchableOpacity
+                                    style={styles.stepLineItem}
+                                    onPress={() =>
+                                      launchDrillSession({
+                                        title: `${cat.label} · Builder`,
+                                        mode: 'builder',
+                                        phrases: phrasesInCat,
+                                        categoryKey: cat.id,
+                                      })
+                                    }
+                                  >
+                                    <View
+                                      style={[
+                                        styles.stepLineBar,
+                                        {
+                                          backgroundColor:
+                                            doing.level >= 2 ? T.violet : '#CBD5E1',
+                                        },
+                                      ]}
+                                    />
+                                    <Puzzle
+                                      size={14}
+                                      color={T.slate}
+                                      strokeWidth={2.4}
+                                    />
+                                    <Text style={styles.stepLineText}>
+                                      2. Build sentences with word tiles
+                                    </Text>
+                                    <ArrowRight
+                                      size={13}
+                                      color={T.slateMuted}
+                                      strokeWidth={2.4}
+                                    />
+                                  </TouchableOpacity>
+
+                                  <TouchableOpacity
+                                    style={styles.stepLineItem}
+                                    onPress={() =>
+                                      launchDrillSession({
+                                        title: `${cat.label} · Match & Listen`,
+                                        mode: 'listening',
+                                        phrases: phrasesInCat,
+                                        categoryKey: cat.id,
+                                      })
+                                    }
+                                  >
+                                    <View
+                                      style={[
+                                        styles.stepLineBar,
+                                        {
+                                          backgroundColor:
+                                            doing.level >= 3 ? T.mint : '#CBD5E1',
+                                        },
+                                      ]}
+                                    />
+                                    <Ear
+                                      size={14}
+                                      color={T.slate}
+                                      strokeWidth={2.4}
+                                    />
+                                    <Text style={styles.stepLineText}>
+                                      3. Ear training & recall check
+                                    </Text>
+                                    <ArrowRight
+                                      size={13}
+                                      color={T.slateMuted}
+                                      strokeWidth={2.4}
+                                    />
+                                  </TouchableOpacity>
+                                </View>
+
+                                <View style={styles.expandedButtonsRow}>
+                                  <TouchableOpacity
+                                    style={styles.phrasesBtn}
+                                    onPress={() => handleOpenPhraseList(cat.id)}
+                                  >
+                                    <Text style={styles.phrasesBtnText}>
+                                      Phrases ({totalInCat})
+                                    </Text>
+                                  </TouchableOpacity>
+
+                                  <AnimatedPressable
+                                    style={styles.startLevelBtn}
+                                    onPress={() =>
+                                      launchDrillSession({
+                                        title: cat.label,
+                                        mode: 'mixed',
+                                        phrases: phrasesInCat,
+                                        categoryKey: cat.id,
+                                      })
+                                    }
+                                  >
+                                    <Text style={styles.startLevelBtnText}>
+                                      {doing.level === 0
+                                        ? 'Start Level'
+                                        : isComplete
+                                        ? 'Review Level'
+                                        : 'Continue'}
+                                    </Text>
+                                    <ArrowRight
+                                      size={14}
+                                      color="#FFFFFF"
+                                      strokeWidth={2.7}
+                                    />
+                                  </AnimatedPressable>
+                                </View>
+                              </View>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+                      </View>
                     </View>
                   );
                 })}
               </View>
-            </View>
-          )}
+            </>
+          ) : (
+            /* ── Selected Level Phrase List View (Line-Driven Mastery) ── */
+            activeCategoryObj && (
+              <View>
+                <View style={styles.detailHeader}>
+                  <TouchableOpacity style={styles.backBtn} onPress={handleBackToPath}>
+                    <ArrowLeft size={15} color={T.slate} strokeWidth={2.6} />
+                    <Text style={styles.backBtnText}>Path</Text>
+                  </TouchableOpacity>
 
-          {/* ── Offline Audio Packs Tab ── */}
-          {!selectedCategory && activeTab === 'packs' && (
-            <View style={{ gap: 11 }}>
-              <Text style={styles.sectionHeading}>Offline Voice Packs</Text>
-              {packs.map((pack, idx) => {
-                const isDownloaded = downloadedPacks.includes(pack.id);
-                const isDownloading = downloadingPackId === pack.id;
+                  <TouchableOpacity
+                    style={styles.speedPill}
+                    onPress={toggleSpeechSpeed}
+                  >
+                    <Gauge size={13} color={T.slate} strokeWidth={2.4} />
+                    <Text style={styles.speedPillText}>{speechRate}x</Text>
+                  </TouchableOpacity>
+                </View>
 
-                return (
-                  <View key={pack.id} style={styles.packRowCard}>
-                    <GeometricBadgeTile index={idx} size={46}>
-                      <Text style={{ fontSize: 20 }}>{pack.icon}</Text>
-                    </GeometricBadgeTile>
-                    <View style={{ flex: 1, paddingHorizontal: 13 }}>
-                      <Text style={styles.unitTitle}>{pack.title}</Text>
-                      <Text style={styles.unitDesc} numberOfLines={1}>
-                        {pack.phraseCount} phrases · {pack.sizeBytes}
+                <View style={styles.detailSummaryBox}>
+                  <View style={styles.detailTitleRow}>
+                    <View style={styles.detailIconTile}>
+                      {getUnitVectorIcon(activeCategoryObj.id, T.slate, 20)}
+                    </View>
+                    <View style={{ flex: 1, paddingLeft: 12 }}>
+                      <Text style={styles.detailTitle}>
+                        {activeCategoryObj.label}
+                      </Text>
+                      <Text style={styles.detailSub}>
+                        {activeCategoryObj.description}
                       </Text>
                     </View>
-
-                    {isDownloaded ? (
-                      <TouchableOpacity
-                        style={styles.savedPackPill}
-                        onPress={() => toggleDownloadPack(pack.id)}
-                      >
-                        <CheckCircle2 size={13} color={T.slate} strokeWidth={2.6} />
-                        <Text style={styles.savedPackText}>Cached</Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <AnimatedPressable
-                        style={styles.practicePillBtn}
-                        onPress={() => handleStartDownloadPack(pack.id)}
-                        disabled={isDownloading}
-                      >
-                        <Text style={styles.practicePillText}>
-                          {isDownloading ? 'Saving...' : 'Download'}
-                        </Text>
-                      </AnimatedPressable>
-                    )}
                   </View>
-                );
-              })}
-            </View>
+
+                  {/* Segmented Phrase Completion Lines */}
+                  <View style={[styles.phraseSegmentsRow, { marginTop: 14 }]}>
+                    {categoryPhrases.map((p) => (
+                      <View
+                        key={`dseg_${p.id}`}
+                        style={[
+                          styles.phraseLineSegmentTall,
+                          masteredIdSet.has(p.id) && { backgroundColor: T.mint },
+                        ]}
+                      />
+                    ))}
+                  </View>
+
+                  <View style={styles.detailActionRow}>
+                    <AnimatedPressable
+                      style={styles.detailPracticeBtn}
+                      onPress={() =>
+                        launchDrillSession({
+                          title: activeCategoryObj.label,
+                          mode: 'mixed',
+                          phrases: categoryPhrases,
+                          categoryKey: activeCategoryObj.id,
+                        })
+                      }
+                    >
+                      <Text style={styles.detailPracticeBtnText}>
+                        Practice All {categoryPhrases.length} Phrases
+                      </Text>
+                      <ArrowRight size={15} color={T.slate} strokeWidth={2.7} />
+                    </AnimatedPressable>
+
+                    <TouchableOpacity
+                      style={styles.detailModeIconBtn}
+                      onPress={() =>
+                        launchDrillSession({
+                          title: `${activeCategoryObj.label} · Match`,
+                          mode: 'match',
+                          phrases: categoryPhrases,
+                          categoryKey: activeCategoryObj.id,
+                        })
+                      }
+                    >
+                      <Layers size={16} color={T.slate} strokeWidth={2.4} />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.detailModeIconBtn,
+                        downloadedPacks.includes(activeCategoryObj.packId) && {
+                          backgroundColor: T.mint,
+                        },
+                      ]}
+                      onPress={() =>
+                        handleStartDownloadPack(activeCategoryObj.packId)
+                      }
+                    >
+                      {downloadedPacks.includes(activeCategoryObj.packId) ? (
+                        <Check size={16} color={T.slate} strokeWidth={2.8} />
+                      ) : (
+                        <Download size={16} color={T.slate} strokeWidth={2.4} />
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Connected Phrase List along Left Mastery Line */}
+                <View style={{ marginTop: 6 }}>
+                  {categoryPhrases.map((phrase, pIdx) => {
+                    const isChecked = masteredIdSet.has(phrase.id);
+                    const isPlaying = playingPhraseId === phrase.id;
+                    const isExpanded = expandedPhraseIds.includes(phrase.id);
+                    const disp = splitPhraseDisplay(phrase.text);
+                    const hasDetails = Boolean(
+                      (phrase.chunks && phrase.chunks.length > 0) || phrase.tip
+                    );
+                    const isLastPhrase = pIdx === categoryPhrases.length - 1;
+
+                    return (
+                      <View key={phrase.id} style={styles.phraseTimelineRow}>
+                        {/* Left Phrase Connector Line */}
+                        <View style={styles.phraseRailCol}>
+                          <TouchableOpacity
+                            onPress={() => togglePhraseCheck(phrase.id)}
+                            style={[
+                              styles.phraseCheckDot,
+                              isChecked && styles.phraseCheckDotDone,
+                            ]}
+                          >
+                            {isChecked ? (
+                              <Check size={12} color={T.slate} strokeWidth={3} />
+                            ) : (
+                              <Text style={styles.phraseStepNum}>{pIdx + 1}</Text>
+                            )}
+                          </TouchableOpacity>
+                          {!isLastPhrase && (
+                            <View
+                              style={[
+                                styles.phraseRailLine,
+                                isChecked && { backgroundColor: T.mint },
+                              ]}
+                            />
+                          )}
+                        </View>
+
+                        {/* Phrase Card */}
+                        <View
+                          style={[
+                            styles.phraseCard,
+                            isPlaying && { backgroundColor: T.yellowSoft },
+                          ]}
+                        >
+                          <View style={styles.phraseItemMain}>
+                            <View style={{ flex: 1, paddingRight: 10 }}>
+                              <Text style={styles.phraseScriptText}>
+                                {disp.japanese}
+                              </Text>
+                              {disp.romaji !== disp.japanese && (
+                                <Text style={styles.phraseRomajiText}>
+                                  {disp.romaji}
+                                </Text>
+                              )}
+                              <Text style={styles.phraseTranslationText}>
+                                {phrase.translation}
+                              </Text>
+                              <Text style={styles.phrasePhoneticText}>
+                                {phrase.pronunciation}
+                              </Text>
+                            </View>
+
+                            <View style={styles.phraseControlsCol}>
+                              <TouchableOpacity
+                                style={[
+                                  styles.yellowAudioCircle,
+                                  isPlaying && { backgroundColor: T.violet },
+                                ]}
+                                onPress={() => handleToggleSound(phrase)}
+                              >
+                                {isPlaying ? (
+                                  <VolumeX
+                                    size={15}
+                                    color="#FFFFFF"
+                                    strokeWidth={2.5}
+                                  />
+                                ) : (
+                                  <Volume2
+                                    size={15}
+                                    color={T.slate}
+                                    strokeWidth={2.5}
+                                  />
+                                )}
+                              </TouchableOpacity>
+
+                              <TouchableOpacity
+                                style={styles.slowCircleBtn}
+                                onPress={() => handleToggleSound(phrase, 0.62)}
+                              >
+                                <Text style={styles.slowMicroText}>0.6x</Text>
+                              </TouchableOpacity>
+
+                              <TouchableOpacity
+                                style={styles.pinkMicCircle}
+                                onPress={() => openPronunciationPractice(phrase)}
+                              >
+                                <Mic size={14} color={T.slate} strokeWidth={2.5} />
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+
+                          {hasDetails && (
+                            <View style={styles.breakdownFooter}>
+                              <TouchableOpacity
+                                style={styles.breakdownHeaderBtn}
+                                onPress={() => toggleBreakdown(phrase.id)}
+                              >
+                                <Text style={styles.breakdownHeaderText}>
+                                  {isExpanded
+                                    ? 'Hide word breakdown'
+                                    : 'Word breakdown'}
+                                </Text>
+                                {isExpanded ? (
+                                  <ChevronUp
+                                    size={14}
+                                    color={T.slate}
+                                    strokeWidth={2.5}
+                                  />
+                                ) : (
+                                  <ChevronDown
+                                    size={14}
+                                    color={T.slate}
+                                    strokeWidth={2.5}
+                                  />
+                                )}
+                              </TouchableOpacity>
+
+                              {isExpanded && (
+                                <View style={styles.breakdownContent}>
+                                  {phrase.chunks && phrase.chunks.length > 0 && (
+                                    <View style={styles.chunksWrap}>
+                                      {phrase.chunks.map((chunk, cIdx) => (
+                                        <TouchableOpacity
+                                          key={`${phrase.id}_c_${cIdx}`}
+                                          style={styles.chunkCard}
+                                          onPress={() => {
+                                            HapticsManager.light();
+                                            ttsService.speak(chunk.script, {
+                                              language: 'ja',
+                                              rate: 0.85,
+                                            });
+                                          }}
+                                        >
+                                          <Text style={styles.chunkScriptText}>
+                                            {chunk.script}
+                                          </Text>
+                                          <Text style={styles.chunkRomajiText}>
+                                            {chunk.romaji}
+                                          </Text>
+                                          <Text style={styles.chunkMeaningText}>
+                                            {chunk.meaning}
+                                          </Text>
+                                        </TouchableOpacity>
+                                      ))}
+                                    </View>
+                                  )}
+                                  {phrase.tip ? (
+                                    <View style={styles.tipLineNote}>
+                                      <View style={styles.tipLeftAccentLine} />
+                                      <Text style={styles.usageTipText}>
+                                        {phrase.tip}
+                                      </Text>
+                                    </View>
+                                  ) : null}
+                                </View>
+                              )}
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )
           )}
         </ScrollView>
 
+        {/* ── Interactive Practice Drills ── */}
         <PhrasePracticeModal
           visible={drillVisible}
           title={drillTitle}
@@ -1164,7 +1226,73 @@ export default function LearnScreen() {
           onComplete={handleDrillComplete}
         />
 
-        {/* ── Single-Phrase Pronunciation Sheet ── */}
+        {/* ── On-Demand Offline Audio Sheet ── */}
+        <Modal
+          visible={offlineModalVisible}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setOfflineModalVisible(false)}
+        >
+          <View style={styles.sheetOverlay}>
+            <View style={styles.sheetContainer}>
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>Offline Audio Packs</Text>
+                <TouchableOpacity
+                  onPress={() => setOfflineModalVisible(false)}
+                  style={styles.sheetCloseBtn}
+                >
+                  <X size={17} color={T.slate} strokeWidth={2.6} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={{ marginTop: 12 }}
+              >
+                {packs.map((pack) => {
+                  const isDownloaded = downloadedPacks.includes(pack.id);
+                  const isDownloading = downloadingPackId === pack.id;
+
+                  return (
+                    <View key={pack.id} style={styles.offlinePackRow}>
+                      <View style={styles.detailIconTile}>
+                        {getUnitVectorIcon(pack.category, T.slate, 18)}
+                      </View>
+                      <View style={{ flex: 1, paddingHorizontal: 12 }}>
+                        <Text style={styles.offlinePackTitle}>{pack.title}</Text>
+                        <Text style={styles.offlinePackSub}>
+                          {pack.phraseCount} phrases · {pack.sizeBytes}
+                        </Text>
+                      </View>
+
+                      {isDownloaded ? (
+                        <TouchableOpacity
+                          style={styles.savedPackPill}
+                          onPress={() => toggleDownloadPack(pack.id)}
+                        >
+                          <Check size={13} color={T.slate} strokeWidth={2.8} />
+                          <Text style={styles.savedPackText}>Saved</Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.downloadPackPill}
+                          onPress={() => handleStartDownloadPack(pack.id)}
+                          disabled={isDownloading}
+                        >
+                          <Text style={styles.downloadPackText}>
+                            {isDownloading ? 'Saving...' : 'Save'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* ── Single-Phrase Pronunciation Check Sheet ── */}
         <Modal
           visible={practicePhrase !== null}
           animationType="slide"
@@ -1174,7 +1302,7 @@ export default function LearnScreen() {
           <View style={styles.sheetOverlay}>
             <View style={styles.sheetContainer}>
               <View style={styles.sheetHeader}>
-                <StickerBadge label="SPEAK CHECK" bg={T.pink} tilt={-1} />
+                <Text style={styles.sheetTitle}>Pronunciation Check</Text>
                 <TouchableOpacity
                   onPress={closePronunciationPractice}
                   style={styles.sheetCloseBtn}
@@ -1204,7 +1332,7 @@ export default function LearnScreen() {
                       onPress={playReferenceAudio}
                     >
                       <Volume2 size={15} color={T.slate} strokeWidth={2.5} />
-                      <Text style={styles.sheetListenText}>Listen to Native Voice</Text>
+                      <Text style={styles.sheetListenText}>Play Reference</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -1231,7 +1359,7 @@ export default function LearnScreen() {
                       {isRecording
                         ? 'Listening...'
                         : analyzingAudio
-                        ? 'Scoring pronunciation...'
+                        ? 'Checking pronunciation...'
                         : 'Tap microphone and speak'}
                     </Text>
                   </View>
@@ -1256,7 +1384,7 @@ export default function LearnScreen() {
                       <View style={{ flex: 1, paddingLeft: 13 }}>
                         <Text style={styles.sheetScoreHeading}>
                           {displayScore >= 85
-                            ? 'Natural & clear'
+                            ? 'Clear & natural'
                             : displayScore >= 70
                             ? 'Good clarity'
                             : 'Try matching the rhythm'}
@@ -1310,7 +1438,7 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
     paddingTop: Platform.OS === 'ios' ? 12 : 22,
-    paddingBottom: 118,
+    paddingBottom: 120,
   },
   header: {
     flexDirection: 'row',
@@ -1328,16 +1456,34 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: T.slateSubtle,
+    marginTop: 1,
   },
-  statsBar: {
+  headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
+  },
+  iconPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: T.white,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: T.slate,
+    gap: 5,
+    ...TravelTheme.shadows.popXs,
+  },
+  iconPillText: {
+    fontSize: 11.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
   },
   statPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 2,
@@ -1350,358 +1496,280 @@ const styles = StyleSheet.create({
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  heroPoster: {
-    backgroundColor: T.violet,
-    borderRadius: 26,
-    padding: 20,
+  masterLineCard: {
+    backgroundColor: T.white,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 18,
-    position: 'relative',
-    overflow: 'hidden',
-    ...TravelTheme.shadows.popLg,
+    marginBottom: 22,
+    ...TravelTheme.shadows.popSm,
   },
-  heroTopRow: {
+  masterLineLabelsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
-  goalMiniPill: {
-    backgroundColor: T.white,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  goalMiniText: {
-    fontSize: 10.5,
+  masterLineTitle: {
+    fontSize: 13.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  heroTitle: {
-    fontSize: 22,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-    paddingRight: 56,
+  masterLineMeta: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: T.slateMuted,
   },
-  heroDesc: {
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: '#EDE9FE',
-    marginTop: 4,
-    lineHeight: 18,
-    paddingRight: 36,
-  },
-  heroProgressTrack: {
-    height: 11,
-    backgroundColor: 'rgba(255,255,255,0.28)',
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-    overflow: 'hidden',
-    marginTop: 14,
-    marginBottom: 16,
-  },
-  heroProgressFill: {
-    height: '100%',
-    backgroundColor: T.mint,
-    borderRadius: 999,
-  },
-  heroActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  heroYellowCta: {
-    flex: 1,
+  milestoneTrackRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: T.yellow,
-    paddingVertical: 11,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-    gap: 8,
-    ...TravelTheme.shadows.button,
   },
-  heroYellowCtaText: {
-    fontSize: 14.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
+  milestoneConnectorLine: {
+    flex: 1,
+    height: 2.5,
+    backgroundColor: '#E2E8F0',
   },
-  ctaArrowDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+  milestoneConnectorDone: {
     backgroundColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  heroWhiteBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 999,
+  milestoneDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     backgroundColor: T.white,
     borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...TravelTheme.shadows.button,
+    borderColor: '#CBD5E1',
   },
-  heroWhiteBtnText: {
-    fontSize: 13.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  segmentedTrack: {
-    flexDirection: 'row',
-    backgroundColor: T.white,
-    borderRadius: 999,
-    padding: 4,
-    borderWidth: 2,
-    borderColor: T.slate,
-    marginBottom: 16,
-    ...TravelTheme.shadows.popSm,
-  },
-  segmentItem: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  segmentItemActive: {
-    borderColor: T.slate,
-  },
-  segmentLabel: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_700Bold',
-    color: T.slateMuted,
-  },
-  segmentLabelActive: {
-    color: T.slate,
-    fontFamily: 'Outfit_800ExtraBold',
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: T.white,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-    paddingHorizontal: 10,
-    height: 46,
-    gap: 9,
-    marginBottom: 18,
-    ...TravelTheme.shadows.popSm,
-  },
-  searchDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: T.yellow,
-    borderWidth: 1.8,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slate,
-  },
-  listHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 2,
-  },
-  sectionHeading: {
-    fontSize: 19,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-    letterSpacing: -0.3,
-  },
-  masteredSummary: {
-    fontSize: 12,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slateMuted,
-  },
-  unitsList: {
-    gap: 13,
-  },
-  unitCard: {
-    backgroundColor: T.white,
-    borderRadius: 22,
-    padding: 15,
-    borderWidth: 2,
-    borderColor: T.slate,
-    ...TravelTheme.shadows.popMd,
-  },
-  unitMainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  unitEmoji: {
-    fontSize: 22,
-  },
-  unitTextCol: {
-    flex: 1,
-    paddingLeft: 13,
-  },
-  unitMetaTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginBottom: 3,
-  },
-  unitStepBadge: {
+  milestoneDotPartial: {
     backgroundColor: T.violetSoft,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1.5,
     borderColor: T.slate,
   },
-  unitStepLabel: {
-    fontSize: 9,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-    letterSpacing: 0.6,
-  },
-  offlineMiniTag: {
+  milestoneDotDone: {
     backgroundColor: T.mint,
-    padding: 3,
-    borderRadius: 999,
-    borderWidth: 1.5,
     borderColor: T.slate,
   },
-  unitTitle: {
-    fontSize: 16,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
+  milestoneDotCurrent: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: T.yellow,
+    borderColor: T.slate,
   },
-  unitDesc: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateSubtle,
-    marginTop: 2,
+  pathwayWrapper: {
+    paddingTop: 2,
   },
-  unitBottomBar: {
+  stageRuleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 13,
-    paddingTop: 11,
-    borderTopWidth: 1.5,
-    borderTopColor: '#E2E8F0',
-    gap: 10,
+    gap: 12,
+    marginBottom: 16,
+    marginTop: 4,
   },
-  unitProgressCol: {
-    flex: 1,
-  },
-  unitBarTrack: {
-    height: 9,
-    backgroundColor: T.slateSoft,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: T.slate,
-    overflow: 'hidden',
-  },
-  unitBarFill: {
-    height: '100%',
-    backgroundColor: T.mint,
-    borderRadius: 999,
-  },
-  unitCountLabel: {
+  stageRuleLabel: {
     fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans_700Bold',
-    color: T.slateSubtle,
-    marginTop: 3,
-  },
-  unitActionsGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  studyPillBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: T.white,
-    borderWidth: 2,
-    borderColor: T.slate,
-  },
-  studyPillText: {
-    fontSize: 11.5,
     fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
+    color: T.slateMuted,
+    letterSpacing: 0.9,
   },
-  practicePillBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: T.violet,
+  stageRuleLine: {
+    flex: 1,
+    height: 1.5,
+    backgroundColor: '#E2E8F0',
+  },
+  pathRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  spineCol: {
+    width: 62,
+    alignItems: 'center',
+  },
+  nodeTouchWrap: {
+    width: 58,
+    height: 58,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nodeRingSvg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+  },
+  geoNode: {
+    width: 44,
+    height: 44,
     borderWidth: 2,
     borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  geoNodeElevated: {
     ...TravelTheme.shadows.popXs,
   },
-  practicePillText: {
-    fontSize: 11.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: '#FFFFFF',
-  },
-  moduleCard: {
-    flexDirection: 'row',
+  connectorWrap: {
+    flex: 1,
+    width: 12,
+    minHeight: 28,
     alignItems: 'center',
+  },
+  connectorSvg: {
+    flex: 1,
+  },
+  levelContentCol: {
+    flex: 1,
+    paddingLeft: 12,
+  },
+  levelHeaderBox: {
     backgroundColor: T.white,
-    borderRadius: 22,
-    padding: 15,
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
     borderWidth: 2,
+    borderColor: '#E2E8F0',
+  },
+  levelHeaderBoxActive: {
     borderColor: T.slate,
     ...TravelTheme.shadows.popMd,
   },
-  moduleTitleRow: {
+  levelTopLineRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginBottom: 10,
   },
-  moduleTitle: {
+  levelIndexNum: {
+    fontSize: 12,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.violetDark,
+  },
+  levelTitleText: {
+    flex: 1,
     fontSize: 16,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  moduleTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: T.slate,
+  phraseSegmentsRow: {
+    flexDirection: 'row',
+    gap: 5,
+    marginBottom: 9,
   },
-  moduleTagText: {
-    fontSize: 9,
+  phraseLineSegment: {
+    flex: 1,
+    height: 4.5,
+    borderRadius: 999,
+    backgroundColor: '#E2E8F0',
+  },
+  phraseLineSegmentTall: {
+    flex: 1,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: '#E2E8F0',
+  },
+  doingMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  doingTierLines: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  doingTierTick: {
+    width: 12,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E2E8F0',
+  },
+  doingStageText: {
+    fontSize: 11.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: T.slateSubtle,
+    marginLeft: 4,
+  },
+  doingFractionText: {
+    fontSize: 11.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slateMuted,
+  },
+  expandedDrawer: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1.5,
+    borderTopColor: '#E2E8F0',
+  },
+  expandedDesc: {
+    fontSize: 12.5,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    color: T.slateSubtle,
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  stepLinesList: {
+    gap: 8,
+    marginBottom: 14,
+  },
+  stepLineItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: T.slateSoft,
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 11,
+    gap: 9,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+  },
+  stepLineBar: {
+    width: 4,
+    height: 16,
+    borderRadius: 2,
+  },
+  stepLineText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: T.slate,
+  },
+  expandedButtonsRow: {
+    flexDirection: 'row',
+    gap: 9,
+  },
+  phrasesBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: T.white,
+    borderWidth: 2,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  phrasesBtnText: {
+    fontSize: 12.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  moduleDesc: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateSubtle,
-    marginTop: 2,
-    lineHeight: 17,
-  },
-  goCircleDark: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: T.slate,
+  startLevelBtn: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: T.violet,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: T.slate,
+    gap: 6,
+    ...TravelTheme.shadows.button,
+  },
+  startLevelBtnText: {
+    fontSize: 13,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: '#FFFFFF',
   },
   detailHeader: {
     flexDirection: 'row',
@@ -1743,100 +1811,121 @@ const styles = StyleSheet.create({
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  unitDetailHero: {
-    backgroundColor: T.violetSoft,
-    borderRadius: 24,
+  detailSummaryBox: {
+    backgroundColor: T.white,
+    borderRadius: 22,
     padding: 18,
     borderWidth: 2,
     borderColor: T.slate,
-    marginBottom: 16,
-    position: 'relative',
+    marginBottom: 18,
     ...TravelTheme.shadows.popMd,
   },
-  unitDetailTop: {
+  detailTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 15,
   },
-  unitDetailTitle: {
+  detailIconTile: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: T.yellowSoft,
+    borderWidth: 2,
+    borderColor: T.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailTitle: {
     fontSize: 19,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  unitDetailSub: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+  detailSub: {
+    fontSize: 12.5,
+    fontFamily: 'PlusJakartaSans_500Medium',
     color: T.slateSubtle,
     marginTop: 2,
     lineHeight: 17,
   },
-  startUnitDrillBtn: {
+  detailActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  detailPracticeBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: T.yellow,
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
     gap: 7,
     ...TravelTheme.shadows.button,
   },
-  startUnitDrillText: {
-    fontSize: 14,
+  detailPracticeBtnText: {
+    fontSize: 13.5,
     fontFamily: 'Outfit_800ExtraBold',
     color: T.slate,
   },
-  drillChipsRow: {
-    flexDirection: 'row',
-    gap: 7,
-    marginTop: 10,
-  },
-  drillModeChip: {
-    flex: 1,
-    flexDirection: 'row',
+  detailModeIconBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: T.white,
+    borderWidth: 2,
+    borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: T.white,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1.8,
+    ...TravelTheme.shadows.popXs,
+  },
+  phraseTimelineRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  phraseRailCol: {
+    width: 34,
+    alignItems: 'center',
+  },
+  phraseCheckDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
     borderColor: T.slate,
-    gap: 4,
-  },
-  drillModeChipText: {
-    fontSize: 11,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  phraseItemCard: {
     backgroundColor: T.white,
-    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  phraseCheckDotDone: {
+    backgroundColor: T.mint,
+  },
+  phraseStepNum: {
+    fontSize: 10.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slateMuted,
+  },
+  phraseRailLine: {
+    flex: 1,
+    width: 2.5,
+    backgroundColor: '#E2E8F0',
+  },
+  phraseCard: {
+    flex: 1,
+    backgroundColor: T.white,
+    borderRadius: 20,
     padding: 15,
     borderWidth: 2,
     borderColor: T.slate,
-    ...TravelTheme.shadows.popMd,
+    marginLeft: 10,
+    marginBottom: 12,
+    ...TravelTheme.shadows.popSm,
   },
   phraseItemMain: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-  },
-  masterCheckHit: {
-    paddingRight: 11,
-    paddingTop: 3,
-  },
-  masterCheckCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: T.slate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: T.white,
-  },
-  masterCheckCircleDone: {
-    backgroundColor: T.mint,
   },
   phraseScriptText: {
     fontSize: 18,
@@ -1866,9 +1955,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   yellowAudioCircle: {
-    width: 35,
-    height: 35,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: T.yellow,
     borderWidth: 2,
     borderColor: T.slate,
@@ -1877,8 +1966,8 @@ const styles = StyleSheet.create({
     ...TravelTheme.shadows.popXs,
   },
   slowCircleBtn: {
-    width: 35,
-    height: 28,
+    width: 34,
+    height: 27,
     borderRadius: 14,
     backgroundColor: T.mintSoft,
     borderWidth: 1.8,
@@ -1887,9 +1976,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pinkMicCircle: {
-    width: 35,
-    height: 35,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: T.pinkSoft,
     borderWidth: 2,
     borderColor: T.slate,
@@ -1929,7 +2018,7 @@ const styles = StyleSheet.create({
   },
   chunkCard: {
     backgroundColor: T.yellowSoft,
-    borderRadius: 14,
+    borderRadius: 13,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderWidth: 1.8,
@@ -1951,78 +2040,23 @@ const styles = StyleSheet.create({
     color: T.slateSubtle,
     marginTop: 1,
   },
-  tipPillBox: {
-    backgroundColor: T.violetSoft,
-    borderRadius: 14,
-    padding: 10,
-    borderWidth: 1.5,
-    borderColor: T.slate,
+  tipLineNote: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 10,
+    paddingVertical: 2,
+  },
+  tipLeftAccentLine: {
+    width: 3,
+    borderRadius: 2,
+    backgroundColor: T.violet,
   },
   usageTipText: {
+    flex: 1,
     fontSize: 12,
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: T.slate,
-    lineHeight: 17,
-  },
-  cleanPhraseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: T.white,
-    borderRadius: 20,
-    padding: 15,
-    borderWidth: 2,
-    borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
-  },
-  rowCategoryTag: {
-    fontSize: 9.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.violetDark,
-    letterSpacing: 0.7,
-    marginBottom: 2,
-  },
-  rowJapanese: {
-    fontSize: 16.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
-  },
-  rowEnglish: {
-    fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans_700Bold',
     color: T.slateSubtle,
-    marginTop: 2,
-  },
-  rowPhonetic: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    color: T.slateMuted,
-    marginTop: 1,
-  },
-  packRowCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: T.white,
-    borderRadius: 20,
-    padding: 14,
-    borderWidth: 2,
-    borderColor: T.slate,
-    ...TravelTheme.shadows.popSm,
-  },
-  savedPackPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: T.mint,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-    gap: 4,
-  },
-  savedPackText: {
-    fontSize: 11.5,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: T.slate,
+    lineHeight: 17,
   },
   sheetOverlay: {
     flex: 1,
@@ -2046,6 +2080,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: T.slate,
   },
+  sheetTitle: {
+    fontSize: 19,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+  },
   sheetCloseBtn: {
     width: 34,
     height: 34,
@@ -2055,6 +2094,53 @@ const styles = StyleSheet.create({
     borderColor: T.slate,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  offlinePackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#E2E8F0',
+  },
+  offlinePackTitle: {
+    fontSize: 15,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
+  },
+  offlinePackSub: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    color: T.slateSubtle,
+    marginTop: 2,
+  },
+  downloadPackPill: {
+    backgroundColor: T.violet,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: T.slate,
+  },
+  downloadPackText: {
+    fontSize: 12,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: '#FFFFFF',
+  },
+  savedPackPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: T.mint,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: T.slate,
+    gap: 4,
+  },
+  savedPackText: {
+    fontSize: 11.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slate,
   },
   sheetPhraseBox: {
     backgroundColor: T.white,

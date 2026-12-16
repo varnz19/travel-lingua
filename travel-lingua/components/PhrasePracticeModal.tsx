@@ -34,7 +34,7 @@ import { sttService } from '../services/sttService';
 import { scorePronunciationAccuracy } from '../services/pronunciationScorer';
 import { HapticsManager } from '../utils/HapticsManager';
 import { AnimatedPressable } from './AnimatedPressable';
-import { GeometricCanvas, StickerBadge } from './GeometricShapes';
+import { GeometricCanvas } from './GeometricShapes';
 
 const T = TravelTheme.colors;
 const LETTER_FILLS = [T.yellow, T.mint, T.pink, T.violetSoft];
@@ -555,7 +555,7 @@ export function PhrasePracticeModal({
       <SafeAreaView style={styles.safeArea}>
         <GeometricCanvas>
           <View style={styles.wrapper}>
-            {/* ── Chunky Geometric Top Bar ── */}
+            {/* ── Segmented Line Progress Header ── */}
             <View style={styles.topHeader}>
               <TouchableOpacity
                 style={styles.closeBtn}
@@ -568,13 +568,24 @@ export function PhrasePracticeModal({
                 <X size={17} color={T.slate} strokeWidth={2.6} />
               </TouchableOpacity>
 
-              <View style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${Math.max(8, Math.round(progressRatio * 100))}%` },
-                  ]}
-                />
+              <View style={styles.segmentedLinesRow}>
+                {exercises.map((ex, idx) => {
+                  const isDone =
+                    sessionFinished ||
+                    idx < currentIndex ||
+                    (idx === currentIndex && checkedStatus === 'correct');
+                  const isCurrent = !sessionFinished && idx === currentIndex && !isDone;
+                  return (
+                    <View
+                      key={ex.id}
+                      style={[
+                        styles.headerLineSegment,
+                        isDone && styles.headerLineSegmentDone,
+                        isCurrent && styles.headerLineSegmentCurrent,
+                      ]}
+                    />
+                  );
+                })}
               </View>
 
               <View style={styles.comboPill}>
@@ -598,12 +609,7 @@ export function PhrasePracticeModal({
                   <View style={styles.awardTile}>
                     <Award size={36} color={T.slate} strokeWidth={2.4} />
                   </View>
-                  <StickerBadge
-                    label="LESSON COMPLETE"
-                    bg={T.mint}
-                    tilt={-1.5}
-                    style={{ alignSelf: 'center', marginTop: 14 }}
-                  />
+                  <Text style={styles.completeRuleLabel}>LEVEL COMPLETE</Text>
                   <Text style={styles.summaryTitle}>Great Round!</Text>
                   <Text style={styles.summarySub}>
                     You finished {title} and locked in essential Japanese building blocks.
@@ -642,31 +648,20 @@ export function PhrasePracticeModal({
                   showsVerticalScrollIndicator={false}
                 >
                   <View style={styles.kickerRow}>
-                    <StickerBadge
-                      label={
-                        currentExercise.isRetry
-                          ? 'REVIEW MISSED'
-                          : currentExercise.kind === 'listen_pick'
-                          ? 'LISTENING'
-                          : currentExercise.kind === 'word_builder'
-                          ? 'PHRASE BUILDER'
-                          : currentExercise.kind === 'match_pairs'
-                          ? 'MATCH PAIRS'
-                          : currentExercise.kind === 'speak_phrase'
-                          ? 'SPEAK ALOUD'
-                          : 'CHOOSE PHRASE'
-                      }
-                      bg={
-                        currentExercise.isRetry
-                          ? T.pink
-                          : currentExercise.kind === 'word_builder'
-                          ? T.violetSoft
-                          : currentExercise.kind === 'match_pairs'
-                          ? T.mint
-                          : T.yellow
-                      }
-                      tilt={-1}
-                    />
+                    <Text style={styles.kickerLabel}>
+                      {currentExercise.isRetry
+                        ? 'REVIEW MISSED'
+                        : currentExercise.kind === 'listen_pick'
+                        ? 'LISTENING'
+                        : currentExercise.kind === 'word_builder'
+                        ? 'PHRASE BUILDER'
+                        : currentExercise.kind === 'match_pairs'
+                        ? 'MATCH PAIRS'
+                        : currentExercise.kind === 'speak_phrase'
+                        ? 'SPEAK ALOUD'
+                        : 'CHOOSE PHRASE'}
+                    </Text>
+                    <View style={styles.kickerRuleLine} />
                     <Text style={styles.stepFraction}>
                       {currentIndex + 1} / {exercises.length}
                     </Text>
@@ -1189,19 +1184,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...TravelTheme.shadows.popXs,
   },
-  progressTrack: {
+  segmentedLinesRow: {
     flex: 1,
-    height: 16,
-    backgroundColor: T.slateSoft,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: T.slate,
-    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
-  progressFill: {
-    height: '100%',
-    backgroundColor: T.mint,
+  headerLineSegment: {
+    flex: 1,
+    height: 6,
     borderRadius: 999,
+    backgroundColor: '#E2E8F0',
+  },
+  headerLineSegmentCurrent: {
+    backgroundColor: T.yellow,
+    height: 8,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+  },
+  headerLineSegmentDone: {
+    backgroundColor: T.mint,
   },
   comboPill: {
     flexDirection: 'row',
@@ -1239,9 +1241,27 @@ const styles = StyleSheet.create({
   },
   kickerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    gap: 10,
+    marginBottom: 14,
+  },
+  kickerLabel: {
+    fontSize: 10.5,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.violetDark,
+    letterSpacing: 0.9,
+  },
+  kickerRuleLine: {
+    flex: 1,
+    height: 1.5,
+    backgroundColor: '#E2E8F0',
+  },
+  completeRuleLabel: {
+    fontSize: 11,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.mintDark,
+    letterSpacing: 1,
+    marginTop: 14,
   },
   stepFraction: {
     fontSize: 12,
