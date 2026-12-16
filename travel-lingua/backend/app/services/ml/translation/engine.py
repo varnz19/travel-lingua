@@ -5,6 +5,7 @@ from app.services.ml.translation.lang_codes import (
     get_marian_model_id,
     get_flores_code,
     kana_to_romaji,
+    devanagari_to_roman,
     NLLB_200_DEFAULT_MODEL
 )
 from app.services.ml.model_manager import model_manager
@@ -140,10 +141,61 @@ FAST_TRAVEL_PHRASES = {
     ("how much is this", "en", "zh"): ("这个多少钱？", "Zhège duōshǎo qián?"),
     ("the bill please", "en", "zh"): ("请结账 / 买单", "Qǐng jiézhàng / mǎidān"),
     ("water please", "en", "zh"): ("请给我水", "Qǐng gěi wǒ shuǐ"),
+
+    # English -> Hindi
+    ("hello", "en", "hi"): ("नमस्ते", "Namaste"),
+    ("hi", "en", "hi"): ("नमस्ते", "Namaste"),
+    ("good morning", "en", "hi"): ("सुप्रभात / नमस्ते", "Suprabhat / Namaste"),
+    ("good evening", "en", "hi"): ("शुभ संध्या", "Shubh sandhya"),
+    ("goodbye", "en", "hi"): ("नमस्ते / फिर मिलेंगे", "Phir milenge"),
+    ("thank you", "en", "hi"): ("धन्यवाद", "Dhanyavaad"),
+    ("thanks", "en", "hi"): ("शुक्रिया", "Shukriya"),
+    ("thank you very much", "en", "hi"): ("बहुत-बहुत धन्यवाद", "Bahut-bahut dhanyavaad"),
+    ("excuse me", "en", "hi"): ("सुनिए / माफ़ कीजिए", "Suniye / Maaf kijiye"),
+    ("sorry", "en", "hi"): ("माफ़ कीजिए", "Maaf kijiye"),
+    ("yes", "en", "hi"): ("हाँ", "Haan"),
+    ("no", "en", "hi"): ("नहीं", "Nahi"),
+    ("please", "en", "hi"): ("कृपया", "Kripya"),
+    ("water please", "en", "hi"): ("कृपया पानी दीजिए", "Kripya paani dijiye"),
+    ("water", "en", "hi"): ("पानी", "Paani"),
+    ("where is the station", "en", "hi"): ("रेलवे स्टेशन कहाँ है?", "Railway station kahaan hai?"),
+    ("where is the train station", "en", "hi"): ("रेलवे स्टेशन कहाँ है?", "Railway station kahaan hai?"),
+    ("where is the restroom", "en", "hi"): ("वॉशरूम कहाँ है?", "Washroom kahaan hai?"),
+    ("where is the bathroom", "en", "hi"): ("बाथरूम कहाँ है?", "Bathroom kahaan hai?"),
+    ("how much is this", "en", "hi"): ("यह कितने का है?", "Yah kitne ka hai?"),
+    ("the bill please", "en", "hi"): ("कृपया बिल ले आइए", "Kripya bill le aaiye"),
+    ("check please", "en", "hi"): ("कृपया बिल ले आइए", "Kripya bill le aaiye"),
+    ("menu please", "en", "hi"): ("कृपया मेन्यू दिखाइए", "Kripya menu dikhaiye"),
+    ("help me", "en", "hi"): ("मेरी मदद कीजिए!", "Meri madad kijiye!"),
+    ("delicious", "en", "hi"): ("बहुत स्वादिष्ट है!", "Bahut swadisht hai!"),
+    ("do you speak english", "en", "hi"): ("क्या आप अंग्रेज़ी बोलते हैं?", "Kya aap Angrezi bolte hain?"),
+    ("can i pay by card", "en", "hi"): ("क्या कार्ड या UPI चलेगा?", "Kya card ya UPI chalega?"),
+
+    # Hindi (Devanagari & Romanized) -> English
+    ("नमस्ते", "hi", "en"): ("Hello / Greetings", "Namaste"),
+    ("धन्यवाद", "hi", "en"): ("Thank you", "Dhanyavaad"),
+    ("शुक्रिया", "hi", "en"): ("Thank you", "Shukriya"),
+    ("माफ़ कीजिए", "hi", "en"): ("Excuse me / I am sorry", "Maaf kijiye"),
+    ("हाँ", "hi", "en"): ("Yes", "Haan"),
+    ("नहीं", "hi", "en"): ("No", "Nahi"),
+    ("कृपया पानी दीजिए", "hi", "en"): ("Water, please", "Kripya paani dijiye"),
+    ("पानी", "hi", "en"): ("Water", "Paani"),
+    ("यह कितने का है", "hi", "en"): ("How much is this?", "Yah kitne ka hai"),
+    ("रेलवे स्टेशन कहाँ है", "hi", "en"): ("Where is the train station?", "Railway station kahaan hai"),
+    ("वॉशरूम कहाँ है", "hi", "en"): ("Where is the restroom?", "Washroom kahaan hai"),
+    ("मेरी मदद कीजिए", "hi", "en"): ("Please help me!", "Meri madad kijiye"),
+    ("namaste", "hi", "en"): ("Hello / Greetings", "Namaste"),
+    ("dhanyavaad", "hi", "en"): ("Thank you", "Dhanyavaad"),
+    ("shukriya", "hi", "en"): ("Thank you", "Shukriya"),
+    ("maaf kijiye", "hi", "en"): ("Excuse me / Sorry", "Maaf kijiye"),
+    ("kripya paani dijiye", "hi", "en"): ("Water, please", "Kripya paani dijiye"),
+    ("yah kitne ka hai", "hi", "en"): ("How much is this?", "Yah kitne ka hai"),
+    ("washroom kahaan hai", "hi", "en"): ("Where is the restroom?", "Washroom kahaan hai"),
 }
 
-# Regex for detecting Japanese characters (Hiragana, Katakana, CJK Ideographs)
+# Regex for detecting Japanese & Hindi Devanagari characters
 JAPANESE_REGEX = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]")
+HINDI_REGEX = re.compile(r"[\u0900-\u097f]")
 
 
 class TranslationEngine:
@@ -161,17 +213,23 @@ class TranslationEngine:
         """Determines source language if set to auto or unknown."""
         if given_lang and given_lang.lower() not in ("auto", "unknown", ""):
             return given_lang.lower()
+        if HINDI_REGEX.search(text):
+            return "hi"
         if JAPANESE_REGEX.search(text):
             return "ja"
         return "en"
 
     def _generate_romanization(self, text: str, lang: str) -> str:
-        """Produces accurate Hepburn Romaji for Japanese, or phonetic transliteration."""
+        """Produces accurate Hepburn Romaji for Japanese, Romanized Hindi for Devanagari, or phonetic text."""
+        if lang == "hi" or HINDI_REGEX.search(text):
+            roman = devanagari_to_roman(text)
+            if roman and roman != text:
+                return roman
+            return text
         if lang == "ja" or JAPANESE_REGEX.search(text):
             romaji = kana_to_romaji(text)
             if romaji and romaji != text:
                 return romaji
-            # Fallback for Kanji-only text
             return f"Phonetics: {text}"
         return text
 
@@ -197,8 +255,8 @@ class TranslationEngine:
         s_lang = self.detect_language(clean_text, source_lang)
         t_lang = (target_lang or "en").lower().strip()
 
-        # Normalized lookup key (remove punctuation, strip spaces)
-        clean_key = re.sub(r'[^\w\s\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]', '', clean_text.lower()).strip()
+        # Normalized lookup key (preserve Latin, Japanese, and Devanagari characters + matras)
+        clean_key = re.sub(r'[^\w\s\u0900-\u097f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]', '', clean_text.lower()).strip()
         lookup_key = (clean_key, s_lang, t_lang)
         if lookup_key in FAST_TRAVEL_PHRASES:
             translated, romanized = FAST_TRAVEL_PHRASES[lookup_key]
@@ -219,8 +277,8 @@ class TranslationEngine:
                     res = pipeline(clean_text)
                     translated_text = res[0]["translation_text"].strip()
                     romanized = self._generate_romanization(
-                        translated_text if t_lang == "ja" else clean_text,
-                        "ja" if (t_lang == "ja" or s_lang == "ja") else t_lang
+                        translated_text if t_lang in ("ja", "hi") else clean_text,
+                        t_lang if t_lang in ("ja", "hi") else s_lang
                     )
                     return {
                         "translated_text": translated_text,
@@ -283,11 +341,12 @@ class TranslationEngine:
                 payload = json.loads(response.read().decode("utf-8"))
                 neural_text = payload.get("responseData", {}).get("translatedText", "").strip()
                 if neural_text and not neural_text.upper().startswith("MYMEMORY WARNING"):
-                    # Generate accurate Romanization for Japanese text
-                    if t_lang == "ja" or s_lang == "ja":
+                    # Generate accurate Romanization for Japanese or Hindi text
+                    if t_lang in ("ja", "hi") or s_lang in ("ja", "hi"):
+                        active_non_en = t_lang if t_lang in ("ja", "hi") else s_lang
                         romaji = self._generate_romanization(
-                            neural_text if t_lang == "ja" else clean_text,
-                            "ja"
+                            neural_text if t_lang in ("ja", "hi") else clean_text,
+                            active_non_en
                         )
                     else:
                         romaji = neural_text

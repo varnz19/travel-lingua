@@ -108,7 +108,12 @@ export const ProfileProvider = ({ children }) => {
               profileUpdates = {
                 username: prof.username || baseState.username,
                 name: prof.full_name || baseState.name,
-                learningLanguage: prof.target_language === 'ja' ? 'Japanese' : (prof.target_language || baseState.learningLanguage),
+                learningLanguage:
+                  prof.target_language === 'ja'
+                    ? 'Japanese'
+                    : prof.target_language === 'hi'
+                    ? 'Hindi'
+                    : prof.target_language || baseState.learningLanguage,
               };
             }
           } catch (_pErr) {}
@@ -176,6 +181,18 @@ export const ProfileProvider = ({ children }) => {
     };
 
     if (profileData.learningLanguage && profileData.learningLanguage !== state.learningLanguage) {
+      const currDest = (state.trip?.destination || '').trim();
+      if (
+        profileData.learningLanguage === 'Hindi' &&
+        (!currDest || currDest === 'Tokyo, Japan')
+      ) {
+        newState.trip = { ...state.trip, destination: 'New Delhi, India' };
+      } else if (
+        profileData.learningLanguage === 'Japanese' &&
+        (!currDest || currDest === 'New Delhi, India')
+      ) {
+        newState.trip = { ...state.trip, destination: 'Tokyo, Japan' };
+      }
       newState.achievements = newState.achievements.map(ach => {
         if (ach.id === 'ach3') {
           return { ...ach, unlocked: true, progress: 100 };
@@ -388,7 +405,12 @@ export const ProfileProvider = ({ children }) => {
         await supabase.from('practice_history').insert({
           user_id: session.user.id,
           target_text: targetText || phraseId,
-          language: state.learningLanguage === 'Japanese' ? 'ja' : 'en',
+          language:
+            state.learningLanguage === 'Japanese'
+              ? 'ja'
+              : state.learningLanguage === 'Hindi'
+              ? 'hi'
+              : 'en',
           overall_score: score,
           accuracy_rating: rating
         });
@@ -469,7 +491,12 @@ export const ProfileProvider = ({ children }) => {
             profileUpdates = {
               username: prof.username || state.username,
               name: prof.full_name || state.name,
-              learningLanguage: prof.target_language === 'ja' ? 'Japanese' : 'English'
+              learningLanguage:
+                prof.target_language === 'ja'
+                  ? 'Japanese'
+                  : prof.target_language === 'hi'
+                  ? 'Hindi'
+                  : 'English'
             };
           }
         } catch (_pe) {}
@@ -549,7 +576,12 @@ export const ProfileProvider = ({ children }) => {
               username: signupData.username.trim(),
               full_name: signupData.name.trim(),
               native_language: 'en',
-              target_language: signupData.learningLanguage === 'Japanese' ? 'ja' : 'en'
+              target_language:
+                signupData.learningLanguage === 'Japanese'
+                  ? 'ja'
+                  : signupData.learningLanguage === 'Hindi'
+                  ? 'hi'
+                  : 'en'
             })
             .eq('id', userId);
         } catch (profileError) {

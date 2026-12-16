@@ -25,8 +25,9 @@ import {
 } from 'lucide-react-native';
 import { TravelTheme } from '../constants/TravelTheme';
 import {
+  CourseLanguageCode,
   splitPhraseDisplay,
-  SURVIVAL_PHRASES,
+  survivalService,
   TravelPhrase,
 } from '../services/survivalService';
 import { ttsService } from '../services/ttsService';
@@ -88,6 +89,7 @@ interface PhrasePracticeModalProps {
   visible: boolean;
   title: string;
   mode?: PracticeDrillMode;
+  languageCode?: CourseLanguageCode;
   phrases: TravelPhrase[];
   onClose: () => void;
   onComplete: (result: PracticeSessionResult) => void;
@@ -121,10 +123,11 @@ function getPhraseTokens(phrase: TravelPhrase): { label: string; sub?: string }[
 
 function buildExercises(
   sourcePhrases: TravelPhrase[],
-  mode: PracticeDrillMode
+  mode: PracticeDrillMode,
+  languageCode: CourseLanguageCode = 'ja'
 ): DrillExercise[] {
-  const pool = sourcePhrases.length > 0 ? sourcePhrases : SURVIVAL_PHRASES.slice(0, 6);
-  const allPhrases = SURVIVAL_PHRASES;
+  const allPhrases = survivalService.getAllPhrases(languageCode);
+  const pool = sourcePhrases.length > 0 ? sourcePhrases : allPhrases.slice(0, 6);
   const selected = shuffleArray(pool).slice(0, Math.min(6, Math.max(4, pool.length)));
 
   const pickDistractors = (target: TravelPhrase, count: number): TravelPhrase[] => {
@@ -204,16 +207,13 @@ function buildExercises(
     if (kind === 'word_builder') {
       const rawTokens = getPhraseTokens(phrase);
       const targetTokens = rawTokens.map((t) => t.label);
-      const distractorPool = [
-        'desu',
-        'kudasai',
-        'doko',
-        'ikura',
-        'wa',
-        'arigatou',
-        'hai',
-        'eigo',
-      ].filter((w) => !targetTokens.some((t) => t.toLowerCase() === w.toLowerCase()));
+      const baseDistractors =
+        languageCode === 'hi'
+          ? ['hai', 'kahaan', 'kripya', 'dijiye', 'kitne', 'nahi', 'mera', 'aap']
+          : ['desu', 'kudasai', 'doko', 'ikura', 'wa', 'arigatou', 'hai', 'eigo'];
+      const distractorPool = baseDistractors.filter(
+        (w) => !targetTokens.some((t) => t.toLowerCase() === w.toLowerCase())
+      );
       const extraWords = shuffleArray(distractorPool).slice(0, 2);
 
       const tileBank: WordTile[] = shuffleArray([
@@ -251,6 +251,7 @@ export function PhrasePracticeModal({
   visible,
   title,
   mode = 'mixed',
+  languageCode = 'ja',
   phrases,
   onClose,
   onComplete,
@@ -283,7 +284,7 @@ export function PhrasePracticeModal({
 
   useEffect(() => {
     if (visible) {
-      const built = buildExercises(phrases, mode);
+      const built = buildExercises(phrases, mode, languageCode);
       setExercises(built);
       setInitialCount(built.length);
       setCurrentIndex(0);
@@ -306,7 +307,7 @@ export function PhrasePracticeModal({
       ttsService.stop();
       sttService.stopListening();
     }
-  }, [visible, phrases, mode]);
+  }, [visible, phrases, mode, languageCode]);
 
   const currentExercise = exercises[currentIndex];
 
@@ -331,11 +332,11 @@ export function PhrasePracticeModal({
     if (currentExercise.kind === 'listen_pick') {
       const disp = splitPhraseDisplay(currentExercise.phrase.text);
       const timer = setTimeout(() => {
-        ttsService.speak(disp.japanese, { language: 'ja', rate: 0.9 });
+        ttsService.speak(disp.japanese, { language: languageCode, rate: 0.9 });
       }, 250);
       return () => clearTimeout(timer);
     }
-  }, [currentIndex, currentExercise?.id, visible, sessionFinished]);
+  }, [currentIndex, currentExercise?.id, visible, sessionFinished, languageCode]);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -352,7 +353,7 @@ export function PhrasePracticeModal({
   const speakJapanese = (phraseText: string, rate: number = 0.9) => {
     HapticsManager.light();
     const disp = splitPhraseDisplay(phraseText);
-    ttsService.speak(disp.japanese, { language: 'ja', rate });
+    ttsService.speak(disp.japanese, { language: languageCode, rate });
   };
 
   const markCorrect = (phraseIdsToCredit: string[], bonusXp: number = 15) => {
@@ -390,7 +391,7 @@ export function PhrasePracticeModal({
 
     HapticsManager.light();
     if (side === 'left') {
-      ttsService.speak(item.audioText, { language: 'ja', rate: 0.92 });
+      ttsService.speak(item.audioText, { language: languageCode, rate: 0.92 });
       const nextLeft = selectedLeftId === item.phraseId ? null : item.phraseId;
       setSelectedLeftId(nextLeft);
       if (nextLeft && selectedRightId) evaluatePair(nextLeft, selectedRightId);
@@ -473,13 +474,13 @@ export function PhrasePracticeModal({
     setSpokenTranscript('');
 
     await sttService.startListening({
-      language: 'ja',
+      language: languageCode,
       onFinalResult: (spokenText) => {
         setIsRecording(false);
         const res = scorePronunciationAccuracy(
           spokenText,
           currentExercise.phrase.text,
-          'ja'
+          languageCode
         );
         setSpokenTranscript(res.spokenText || spokenText);
         setSpokenScore(res.score);
@@ -612,7 +613,8 @@ export function PhrasePracticeModal({
                   <Text style={styles.completeRuleLabel}>LEVEL COMPLETE</Text>
                   <Text style={styles.summaryTitle}>Great Round!</Text>
                   <Text style={styles.summarySub}>
-                    You finished {title} and locked in essential Japanese building blocks.
+                    You finished {title} and locked in essential{' '}
+                    {languageCode === 'hi' ? 'Hindi' : 'Japanese'} building blocks.
                   </Text>
 
                   <View style={styles.statsRow}>
@@ -808,7 +810,7 @@ export function PhrasePracticeModal({
                                 HapticsManager.light();
                                 if (tile.subLabel) {
                                   ttsService.speak(tile.subLabel, {
-                                    language: 'ja',
+                                    language: languageCode,
                                     rate: 0.95,
                                   });
                                 }

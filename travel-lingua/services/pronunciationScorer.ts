@@ -74,6 +74,74 @@ export function kanaToPhoneticRomaji(text: string): string {
   return res.toLowerCase().trim();
 }
 
+const DEVANAGARI_CONSONANT_MAP: Record<string, string> = {
+  क: 'k', ख: 'kh', ग: 'g', घ: 'gh', ङ: 'ng',
+  च: 'ch', छ: 'chh', ज: 'j', झ: 'jh', ञ: 'ny',
+  ट: 't', ठ: 'th', ड: 'd', ढ: 'dh', ण: 'n',
+  त: 't', थ: 'th', द: 'd', ध: 'dh', न: 'n',
+  प: 'p', फ: 'ph', ब: 'b', भ: 'bh', म: 'm',
+  य: 'y', र: 'r', ल: 'l', व: 'v',
+  श: 'sh', ष: 'sh', स: 's', ह: 'h',
+  क़: 'q', ख़: 'kh', ग़: 'gh', ज़: 'z', ड़: 'r', ढ़: 'rh', फ़: 'f',
+};
+
+const DEVANAGARI_VOWEL_MAP: Record<string, string> = {
+  अ: 'a', आ: 'a', इ: 'i', ई: 'i', उ: 'u', ऊ: 'u',
+  ऋ: 'ri', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au',
+};
+
+const DEVANAGARI_MATRA_MAP: Record<string, string> = {
+  'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u',
+  'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au',
+  'ॉ': 'o', 'ॅ': 'e',
+};
+
+export function devanagariToPhoneticRoman(text: string): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    let ch = text[i];
+    if (i + 1 < text.length && text[i + 1] === '़' && DEVANAGARI_CONSONANT_MAP[ch + '़']) {
+      ch = ch + '़';
+      i += 1;
+    }
+    if (DEVANAGARI_CONSONANT_MAP[ch]) {
+      const base = DEVANAGARI_CONSONANT_MAP[ch];
+      const next = i + 1 < text.length ? text[i + 1] : '';
+      if (next === '्') {
+        out += base;
+        i += 2;
+        continue;
+      }
+      if (DEVANAGARI_MATRA_MAP[next]) {
+        out += base + DEVANAGARI_MATRA_MAP[next];
+        i += 2;
+        continue;
+      }
+      const isWordEnd = i + 1 === text.length || !/[\u0900-\u097f]/.test(next);
+      out += isWordEnd ? base : base + 'a';
+      i += 1;
+      continue;
+    }
+    if (DEVANAGARI_VOWEL_MAP[ch]) {
+      out += DEVANAGARI_VOWEL_MAP[ch];
+    } else if (ch === 'ं' || ch === 'ँ') {
+      out += 'n';
+    } else if (ch === 'ः') {
+      out += 'h';
+    } else {
+      out += ch;
+    }
+    i += 1;
+  }
+  return out
+    .toLowerCase()
+    .replace(/aa/g, 'a')
+    .replace(/ee/g, 'i')
+    .replace(/oo/g, 'u')
+    .trim();
+}
+
 /**
  * Standard Levenshtein edit distance
  */
@@ -110,7 +178,7 @@ function cleanForScoring(text: string): string {
     .replace(/\[.*?\]/g, '')
     .replace(/（.*?）/g, '')
     .replace(/【.*?】/g, '')
-    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?！？？、。]/g, '')
+    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?！？？、。।]/g, '')
     .toLowerCase()
     .trim();
 }
@@ -160,10 +228,26 @@ export function scorePronunciationAccuracy(
     };
   }
 
-  // 3. Phonetic conversion for Japanese (Kana/Romaji comparison)
-  const isJa = language === 'ja' || /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(cleanTarget);
-  const phoneticTarget = isJa ? kanaToPhoneticRomaji(cleanTarget) : cleanTarget;
-  const phoneticSpoken = isJa ? kanaToPhoneticRomaji(cleanSpoken) : cleanSpoken;
+  // 3. Phonetic conversion for Japanese (Kana/Romaji) and Hindi (Devanagari/Romanized)
+  const isHi = language === 'hi' || /[\u0900-\u097f]/.test(targetText) || /[\u0900-\u097f]/.test(spokenText);
+  const isJa = !isHi && (language === 'ja' || /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(cleanTarget));
+  const normalizeHi = (s: string) =>
+    devanagariToPhoneticRoman(s)
+      .replace(/aa/g, 'a')
+      .replace(/ee/g, 'i')
+      .replace(/oo/g, 'u')
+      .replace(/w/g, 'v');
+
+  const phoneticTarget = isHi
+    ? normalizeHi(cleanTarget)
+    : isJa
+    ? kanaToPhoneticRomaji(cleanTarget)
+    : cleanTarget;
+  const phoneticSpoken = isHi
+    ? normalizeHi(cleanSpoken)
+    : isJa
+    ? kanaToPhoneticRomaji(cleanSpoken)
+    : cleanSpoken;
 
   // Phonetic exact match (e.g. user said "Eki wa doko desu ka" and target was "駅はどこですか")
   if (phoneticTarget && phoneticSpoken && phoneticTarget === phoneticSpoken) {

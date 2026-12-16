@@ -13,6 +13,7 @@ logger = logging.getLogger("travel-lingua.ml.tts.piper")
 
 MACOS_VOICE_MAP: Dict[str, str] = {
     "ja": "Kyoko",
+    "hi": "Lekha",
     "en": "Samantha",
     "es": "Mónica",
     "fr": "Amélie",
@@ -24,6 +25,7 @@ MACOS_VOICE_MAP: Dict[str, str] = {
 
 EDGE_VOICE_MAP: Dict[str, str] = {
     "ja": "ja-JP-NanamiNeural",
+    "hi": "hi-IN-SwaraNeural",
     "en": "en-US-AriaNeural",
     "es": "es-ES-ElviraNeural",
     "fr": "fr-FR-DeniseNeural",

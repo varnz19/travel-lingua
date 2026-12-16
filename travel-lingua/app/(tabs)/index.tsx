@@ -32,7 +32,11 @@ import {
   StickerBadge,
 } from '../../components/GeometricShapes';
 import { HapticsManager } from '../../utils/HapticsManager';
-import { splitPhraseDisplay } from '../../services/survivalService';
+import {
+  CourseLanguageCode,
+  resolveCourseLanguage,
+  splitPhraseDisplay,
+} from '../../services/survivalService';
 import { ttsService } from '../../services/ttsService';
 import { getApiBaseUrl } from '../../services/apiConfig';
 
@@ -47,28 +51,53 @@ const SHOPPING_CARD_IMG =
 const HOTEL_CARD_IMG =
   'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80';
 
+const DEFAULT_DAILY_PHRASES: Record<
+  CourseLanguageCode,
+  {
+    japanese: string;
+    english: string;
+    pronunciation: string;
+    audio_text: string;
+  }
+> = {
+  ja: {
+    japanese: 'Arigatou gozaimasu (ありがとうございます)',
+    english: 'Thank you very much',
+    pronunciation: 'ah-ree-gah-toh goh-zah-ee-mahs',
+    audio_text: 'ありがとうございます',
+  },
+  hi: {
+    japanese: 'Bahut dhanyavaad (बहुत धन्यवाद)',
+    english: 'Thank you very much',
+    pronunciation: 'buh-hoot dhun-yuh-vaad',
+    audio_text: 'बहुत धन्यवाद',
+  },
+};
+
 export default function HomeScreen() {
   const router = useRouter();
   const {
     name,
     username,
     trip,
+    learningLanguage = 'Japanese',
+    updateProfile,
     getDaysUntilDeparture,
   } = useContext(ProfileContext);
+
+  const langCode = resolveCourseLanguage(learningLanguage);
 
   const [refreshing, setRefreshing] = useState(false);
   const [isPlayingDailyAudio, setIsPlayingDailyAudio] = useState(false);
 
-  const [dailyPhrase, setDailyPhrase] = useState({
-    japanese: 'Arigatou gozaimasu (ありがとうございます)',
-    english: 'Thank you very much',
-    pronunciation: 'ah-ree-gah-toh goh-zah-ee-mahs',
-    audio_text: 'ありがとうございます',
-  });
+  const [dailyPhrase, setDailyPhrase] = useState(DEFAULT_DAILY_PHRASES[langCode]);
 
-  const fetchDailyPhrase = useCallback(async () => {
+  const fetchDailyPhrase = useCallback(async (targetLang: CourseLanguageCode) => {
+    setDailyPhrase(DEFAULT_DAILY_PHRASES[targetLang]);
     try {
-      const res = await fetch(`${getApiBaseUrl()}/api/v1/phrases/daily`);
+      const res = await fetch(
+        `${getApiBaseUrl()}/api/v1/phrases/daily?lang=${targetLang}`
+      );
       if (res.ok) {
         const data = await res.json();
         setDailyPhrase(data);
@@ -77,15 +106,15 @@ export default function HomeScreen() {
   }, []);
 
   React.useEffect(() => {
-    fetchDailyPhrase();
-  }, [fetchDailyPhrase]);
+    fetchDailyPhrase(langCode);
+  }, [fetchDailyPhrase, langCode]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     HapticsManager.light();
-    fetchDailyPhrase();
+    fetchDailyPhrase(langCode);
     setTimeout(() => setRefreshing(false), 600);
-  }, [fetchDailyPhrase]);
+  }, [fetchDailyPhrase, langCode]);
 
   const daysRemaining = getDaysUntilDeparture();
 
@@ -110,9 +139,11 @@ export default function HomeScreen() {
     setIsPlayingDailyAudio(true);
 
     await ttsService.speak(
-      dailyDisplay.japanese || dailyPhrase.audio_text || 'ありがとうございます',
+      dailyDisplay.japanese ||
+        dailyPhrase.audio_text ||
+        DEFAULT_DAILY_PHRASES[langCode].audio_text,
       {
-        language: 'ja',
+        language: langCode,
         rate: 0.88,
         onStart: () => setIsPlayingDailyAudio(true),
         onDone: () => setIsPlayingDailyAudio(false),
@@ -177,13 +208,55 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            <View style={styles.destPill}>
-              <View style={styles.pinDot}>
-                <MapPin size={12} color={T.slate} strokeWidth={2.5} />
+            <View style={styles.headerControlsRow}>
+              <View style={styles.langTogglePill}>
+                {(
+                  [
+                    { code: 'ja', label: 'JP', name: 'Japanese' },
+                    { code: 'hi', label: 'HI', name: 'Hindi' },
+                  ] as const
+                ).map((item) => {
+                  const active = langCode === item.code;
+                  return (
+                    <TouchableOpacity
+                      key={item.code}
+                      activeOpacity={0.85}
+                      onPress={() => {
+                        if (active) return;
+                        HapticsManager.medium();
+                        ttsService.stop();
+                        setIsPlayingDailyAudio(false);
+                        if (typeof updateProfile === 'function') {
+                          updateProfile({ learningLanguage: item.name });
+                        }
+                      }}
+                      style={[
+                        styles.langToggleSeg,
+                        active && styles.langToggleSegActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.langToggleText,
+                          active && styles.langToggleTextActive,
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-              <Text style={styles.destPillText}>
-                {trip?.destination || 'Tokyo, Japan'}
-              </Text>
+
+              <View style={styles.destPill}>
+                <View style={styles.pinDot}>
+                  <MapPin size={12} color={T.slate} strokeWidth={2.5} />
+                </View>
+                <Text style={styles.destPillText} numberOfLines={1}>
+                  {trip?.destination ||
+                    (langCode === 'hi' ? 'New Delhi, India' : 'Tokyo, Japan')}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -213,7 +286,9 @@ export default function HomeScreen() {
               <View style={{ flex: 1, paddingRight: 30 }}>
                 <Text style={styles.countdownLabel}>DAYS TO TAKEOFF</Text>
                 <Text style={styles.countdownTarget}>
-                  Next stop: {trip?.destination || 'Tokyo, Japan'}
+                  Next stop:{' '}
+                  {trip?.destination ||
+                    (langCode === 'hi' ? 'New Delhi, India' : 'Tokyo, Japan')}
                 </Text>
               </View>
             </View>
@@ -393,6 +468,39 @@ const styles = StyleSheet.create({
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.6,
     marginTop: 1,
+  },
+  headerControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  langTogglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: T.white,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: T.slate,
+    padding: 2,
+    ...TravelTheme.shadows.popXs,
+  },
+  langToggleSeg: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  langToggleSegActive: {
+    backgroundColor: T.yellow,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+  },
+  langToggleText: {
+    fontSize: 11,
+    fontFamily: 'Outfit_800ExtraBold',
+    color: T.slateMuted,
+  },
+  langToggleTextActive: {
+    color: T.slate,
   },
   destPill: {
     flexDirection: 'row',

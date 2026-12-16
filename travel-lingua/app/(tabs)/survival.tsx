@@ -47,6 +47,8 @@ import {
 import { ProfileContext } from '../../context/ProfileContext';
 import { TravelTheme } from '../../constants/TravelTheme';
 import {
+  CourseLanguageCode,
+  resolveCourseLanguage,
   splitPhraseDisplay,
   survivalService,
   TravelCategory,
@@ -132,12 +134,17 @@ export default function LearnScreen() {
     trip,
     xp = 0,
     streak = 0,
+    learningLanguage = 'Japanese',
     practicedPhrases = {},
     downloadedPacks = [],
     toggleDownloadPack,
     recordPracticeResult,
     completeLesson,
+    updateProfile,
   } = useContext(ProfileContext);
+
+  const langCode: CourseLanguageCode = resolveCourseLanguage(learningLanguage);
+  const courseLanguageLabel = langCode === 'hi' ? 'Hindi' : 'Japanese';
 
   // `readingCategory` opens the full phrase list for a level;
   // `focusedUnitId` expands a level inline along the progression spine.
@@ -151,7 +158,7 @@ export default function LearnScreen() {
   const [expandedPhraseIds, setExpandedPhraseIds] = useState<string[]>([]);
   const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
   const [categoriesList, setCategoriesList] = useState<TravelCategory[]>(
-    survivalService.getCategories()
+    survivalService.getCategories(langCode)
   );
   const [refreshing, setRefreshing] = useState(false);
 
@@ -161,7 +168,25 @@ export default function LearnScreen() {
   const [drillPhrases, setDrillPhrases] = useState<TravelPhrase[]>([]);
   const [drillCategoryKey, setDrillCategoryKey] = useState<string>('basics');
 
-  const allPhrases = useMemo(() => survivalService.getAllPhrases(), []);
+  const allPhrases = useMemo(
+    () => survivalService.getAllPhrases(langCode),
+    [langCode]
+  );
+
+  const handleSwitchCourseLanguage = (targetCode: CourseLanguageCode) => {
+    if (targetCode === langCode) return;
+    HapticsManager.medium();
+    ttsService.stop();
+    setPlayingPhraseId(null);
+    setFocusedUnitId(null);
+    setReadingCategory(null);
+    setExpandedPhraseIds([]);
+    if (typeof updateProfile === 'function') {
+      updateProfile({
+        learningLanguage: targetCode === 'hi' ? 'Hindi' : 'Japanese',
+      });
+    }
+  };
 
   const masteredIdSet = useMemo(() => {
     const ids = new Set<string>(savedCompleted);
@@ -180,23 +205,29 @@ export default function LearnScreen() {
   }, [params.category]);
 
   useEffect(() => {
-    survivalService.fetchCategoriesFromBackend().then((cats) => {
+    setCategoriesList(survivalService.getCategories(langCode));
+    survivalService.fetchCategoriesFromBackend(langCode).then((cats) => {
       if (cats && cats.length > 0) setCategoriesList(cats);
     });
-  }, []);
+  }, [langCode]);
 
   const categories = categoriesList;
-  const packs = survivalService.getPacks();
+  const packs = useMemo(() => survivalService.getPacks(langCode), [langCode]);
+
+  const masteredInCourseCount = useMemo(
+    () => allPhrases.filter((p) => masteredIdSet.has(p.id)).length,
+    [allPhrases, masteredIdSet]
+  );
 
   // Determine the current frontier unit (first unit not yet 100% mastered)
   const currentFrontierIndex = useMemo(() => {
     for (let i = 0; i < categories.length; i += 1) {
-      const list = survivalService.getPhrasesByCategory(categories[i].id);
+      const list = survivalService.getPhrasesByCategory(categories[i].id, langCode);
       const done = list.filter((p) => masteredIdSet.has(p.id)).length;
       if (done < list.length) return i;
     }
     return 0;
-  }, [categories, masteredIdSet]);
+  }, [categories, masteredIdSet, langCode]);
 
   const activeSpineUnitId =
     focusedUnitId || categories[currentFrontierIndex]?.id || 'basics';
@@ -216,12 +247,12 @@ export default function LearnScreen() {
   const scoreAnim = useRef(new Animated.Value(0)).current;
 
   const activeCategoryObj: TravelCategory | undefined = readingCategory
-    ? survivalService.getCategoryById(readingCategory) ||
+    ? survivalService.getCategoryById(readingCategory, langCode) ||
       categories.find((c) => c.id === readingCategory)
     : undefined;
 
   const categoryPhrases: TravelPhrase[] = readingCategory
-    ? survivalService.getPhrasesByCategory(readingCategory)
+    ? survivalService.getPhrasesByCategory(readingCategory, langCode)
     : [];
 
   useEffect(() => {
@@ -308,7 +339,7 @@ export default function LearnScreen() {
     const disp = splitPhraseDisplay(phrase.text);
 
     await ttsService.speak(disp.japanese, {
-      language: 'ja',
+      language: langCode,
       rate: customRate ?? speechRate,
       onStart: () => setPlayingPhraseId(phrase.id),
       onDone: () => setPlayingPhraseId(null),
@@ -380,13 +411,13 @@ export default function LearnScreen() {
     setLastSpokenText('');
 
     await sttService.startListening({
-      language: 'ja',
+      language: langCode,
       onFinalResult: (spokenText) => {
         setIsRecording(false);
         setAnalyzingAudio(true);
 
         const target = practicePhrase.text || '';
-        const result = scorePronunciationAccuracy(spokenText, target, 'ja');
+        const result = scorePronunciationAccuracy(spokenText, target, langCode);
 
         setAnalyzingAudio(false);
         setPracticeScore(result.score);
@@ -443,17 +474,17 @@ export default function LearnScreen() {
     HapticsManager.light();
     const disp = splitPhraseDisplay(practicePhrase.text);
     ttsService.speak(disp.japanese, {
-      language: 'ja',
+      language: langCode,
       rate: speechRate,
     });
   };
 
   const completedUnitsCount = useMemo(() => {
     return categories.filter((c) => {
-      const list = survivalService.getPhrasesByCategory(c.id);
+      const list = survivalService.getPhrasesByCategory(c.id, langCode);
       return list.length > 0 && list.every((p) => masteredIdSet.has(p.id));
     }).length;
-  }, [categories, masteredIdSet]);
+  }, [categories, masteredIdSet, langCode]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -474,15 +505,47 @@ export default function LearnScreen() {
             <>
               {/* ── Clean Top Header ── */}
               <View style={styles.header}>
-                <View>
+                <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={styles.headerTitle}>Learn</Text>
-                  <Text style={styles.headerSub}>
-                    {trip?.destination || 'Tokyo'} · {masteredIdSet.size} of{' '}
+                  <Text style={styles.headerSub} numberOfLines={1}>
+                    {courseLanguageLabel} · {masteredInCourseCount} of{' '}
                     {allPhrases.length} phrases
                   </Text>
                 </View>
 
                 <View style={styles.headerRight}>
+                  {/* Geometric Course Language Switcher (JP / HI) */}
+                  <View style={styles.langSwitchPill}>
+                    {(
+                      [
+                        { code: 'ja', label: 'JP' },
+                        { code: 'hi', label: 'HI' },
+                      ] as const
+                    ).map((item) => {
+                      const active = langCode === item.code;
+                      return (
+                        <TouchableOpacity
+                          key={item.code}
+                          activeOpacity={0.85}
+                          onPress={() => handleSwitchCourseLanguage(item.code)}
+                          style={[
+                            styles.langSwitchSegment,
+                            active && styles.langSwitchSegmentActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.langSwitchText,
+                              active && styles.langSwitchTextActive,
+                            ]}
+                          >
+                            {item.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
                   <TouchableOpacity
                     style={styles.iconPillBtn}
                     onPress={() => {
@@ -491,7 +554,6 @@ export default function LearnScreen() {
                     }}
                   >
                     <Download size={14} color={T.slate} strokeWidth={2.5} />
-                    <Text style={styles.iconPillText}>Offline</Text>
                   </TouchableOpacity>
 
                   <View style={[styles.statPill, { backgroundColor: T.yellow }]}>
@@ -520,7 +582,7 @@ export default function LearnScreen() {
 
                 <View style={styles.milestoneTrackRow}>
                   {categories.map((cat, idx) => {
-                    const list = survivalService.getPhrasesByCategory(cat.id);
+                    const list = survivalService.getPhrasesByCategory(cat.id, langCode);
                     const done = list.filter((p) => masteredIdSet.has(p.id)).length;
                     const isDone = list.length > 0 && done >= list.length;
                     const isCurrent = idx === currentFrontierIndex;
@@ -528,7 +590,7 @@ export default function LearnScreen() {
                     const prevDone =
                       idx > 0 &&
                       survivalService
-                        .getPhrasesByCategory(categories[idx - 1].id)
+                        .getPhrasesByCategory(categories[idx - 1].id, langCode)
                         .every((p) => masteredIdSet.has(p.id));
 
                     return (
@@ -562,7 +624,10 @@ export default function LearnScreen() {
               {/* ── Vertical Line-Connected Progressive Pathway ── */}
               <View style={styles.pathwayWrapper}>
                 {categories.map((cat, idx) => {
-                  const phrasesInCat = survivalService.getPhrasesByCategory(cat.id);
+                  const phrasesInCat = survivalService.getPhrasesByCategory(
+                    cat.id,
+                    langCode
+                  );
                   const totalInCat = phrasesInCat.length || cat.phraseCount || 5;
                   const masteredInCat = phrasesInCat.filter((p) =>
                     masteredIdSet.has(p.id)
@@ -1176,7 +1241,7 @@ export default function LearnScreen() {
                                           onPress={() => {
                                             HapticsManager.light();
                                             ttsService.speak(chunk.script, {
-                                              language: 'ja',
+                                              language: langCode,
                                               rate: 0.85,
                                             });
                                           }}
@@ -1221,6 +1286,7 @@ export default function LearnScreen() {
           visible={drillVisible}
           title={drillTitle}
           mode={drillMode}
+          languageCode={langCode}
           phrases={drillPhrases}
           onClose={() => setDrillVisible(false)}
           onComplete={handleDrillComplete}
@@ -1461,24 +1527,47 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
   },
-  iconPillBtn: {
+  langSwitchPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.white,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: T.slate,
-    gap: 5,
+    padding: 2,
     ...TravelTheme.shadows.popXs,
   },
-  iconPillText: {
-    fontSize: 11.5,
+  langSwitchSegment: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  langSwitchSegmentActive: {
+    backgroundColor: T.mint,
+    borderWidth: 1.5,
+    borderColor: T.slate,
+  },
+  langSwitchText: {
+    fontSize: 11,
     fontFamily: 'Outfit_800ExtraBold',
+    color: T.slateMuted,
+    letterSpacing: 0.4,
+  },
+  langSwitchTextActive: {
     color: T.slate,
+  },
+  iconPillBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: T.white,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: T.slate,
+    ...TravelTheme.shadows.popXs,
   },
   statPill: {
     flexDirection: 'row',

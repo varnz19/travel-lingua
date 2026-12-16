@@ -28,7 +28,13 @@ const T = TravelTheme.colors;
 export default function SimulationChat() {
   const { type } = useLocalSearchParams();
   const router = useRouter();
-  const { speechSpeed, completeSimulation } = useContext(ProfileContext);
+  const {
+    speechSpeed,
+    learningLanguage = 'Japanese',
+    completeSimulation,
+  } = useContext(ProfileContext);
+
+  const langCode = String(learningLanguage).toLowerCase() === 'hindi' ? 'hi' : 'ja';
 
   const [scenarioName, setScenarioName] = useState('Conversation');
   const [nodes, setNodes] = useState<Record<string, DialogueNode>>({});
@@ -49,17 +55,17 @@ export default function SimulationChat() {
   useEffect(() => {
     const fetchScenario = async () => {
       const scenarioKey = typeof type === 'string' ? type : 'restaurant';
-      const data = await simulationService.getScenario(scenarioKey);
+      const data = await simulationService.getScenario(scenarioKey, langCode);
       if (data) {
         setScenarioName(data.title);
         setNodes(data.nodes);
         const startNode = data.nodes[data.startNode];
         setChat([{ sender: 'bot', text: startNode.text }]);
-        ttsService.speak(startNode.text, { language: 'ja', rate: speechSpeed || 1.0 });
+        ttsService.speak(startNode.text, { language: langCode, rate: speechSpeed || 1.0 });
       }
     };
     fetchScenario();
-  }, [type]);
+  }, [type, langCode]);
 
   useEffect(() => {
     scrollRef.current?.scrollToEnd({ animated: true });
@@ -80,7 +86,7 @@ export default function SimulationChat() {
       updatedChat.push({ sender: 'bot', text: nextNode.text });
       setChat(updatedChat);
       setCurrentNodeKey(nextNodeKey);
-      ttsService.speak(nextNode.text, { language: 'ja', rate: speechSpeed || 1.0 });
+      ttsService.speak(nextNode.text, { language: langCode, rate: speechSpeed || 1.0 });
     } else {
       updatedChat.push({
         sender: 'bot',
@@ -102,7 +108,10 @@ export default function SimulationChat() {
     setChat(updatedChat);
 
     const scenarioKey = typeof type === 'string' ? type : 'restaurant';
-    let botReplyText = `Hai, understood: "${textVal}". Arigatou gozaimasu!`;
+    let botReplyText =
+      langCode === 'hi'
+        ? `Theek hai, samajh gaya: "${textVal}". Bahut dhanyavaad!`
+        : `Hai, understood: "${textVal}". Arigatou gozaimasu!`;
 
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/v1/roleplay/chat`, {
@@ -124,11 +133,11 @@ export default function SimulationChat() {
     } catch (_err) {}
 
     setChat([...updatedChat, { sender: 'bot', text: botReplyText }]);
-    ttsService.speak(botReplyText, { language: 'ja', rate: speechSpeed || 1.0 });
+    ttsService.speak(botReplyText, { language: langCode, rate: speechSpeed || 1.0 });
   };
 
   const handleReplayTts = (text: string) => {
-    ttsService.speak(text, { language: 'ja', rate: speechSpeed || 1.0 });
+    ttsService.speak(text, { language: langCode, rate: speechSpeed || 1.0 });
   };
 
   const currentNode = nodes[currentNodeKey];
@@ -237,7 +246,9 @@ export default function SimulationChat() {
             <View style={styles.footer}>
               <TextInput
                 style={styles.input}
-                placeholder="Reply in Japanese or English..."
+                placeholder={`Reply in ${
+                  langCode === 'hi' ? 'Hindi' : 'Japanese'
+                } or English...`}
                 placeholderTextColor={T.slateMuted}
                 value={input}
                 onChangeText={setInput}

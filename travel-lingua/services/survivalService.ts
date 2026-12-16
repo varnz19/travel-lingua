@@ -1,4 +1,19 @@
 import { getApiBaseUrl } from './apiConfig';
+import {
+  HINDI_CATEGORIES,
+  HINDI_PHRASE_PACKS,
+  HINDI_TRAVEL_PHRASES,
+} from './hindiCurriculum';
+
+export type CourseLanguageCode = 'ja' | 'hi';
+
+export function resolveCourseLanguage(lang?: string | null): CourseLanguageCode {
+  const clean = (lang || '').toLowerCase().trim();
+  if (clean === 'hi' || clean.includes('hindi') || clean.includes('हिन्दी')) {
+    return 'hi';
+  }
+  return 'ja';
+}
 
 export interface WordBreakdownChunk {
   romaji: string;
@@ -942,28 +957,37 @@ export function splitPhraseDisplay(fullText: string): { romaji: string; japanese
 }
 
 export const survivalService = {
-  getPhrasesByCategory: (categoryId: string): TravelPhrase[] => {
+  getPhrasesByCategory: (categoryId: string, lang?: string): TravelPhrase[] => {
+    const pool =
+      resolveCourseLanguage(lang) === 'hi' ? HINDI_TRAVEL_PHRASES : TRAVEL_PHRASES;
     if (!categoryId || categoryId === 'all') {
-      return TRAVEL_PHRASES;
+      return pool;
     }
-    return TRAVEL_PHRASES.filter((p) => p.category === categoryId);
+    return pool.filter((p) => p.category === categoryId);
   },
 
-  getAllPhrases: (): TravelPhrase[] => TRAVEL_PHRASES,
-
-  getCategoryById: (categoryId: string): TravelCategory | undefined => {
-    return CATEGORIES.find((c) => c.id === categoryId);
+  getAllPhrases: (lang?: string): TravelPhrase[] => {
+    return resolveCourseLanguage(lang) === 'hi' ? HINDI_TRAVEL_PHRASES : TRAVEL_PHRASES;
   },
 
-  getCategories: () => CATEGORIES,
+  getCategoryById: (categoryId: string, lang?: string): TravelCategory | undefined => {
+    const cats = resolveCourseLanguage(lang) === 'hi' ? HINDI_CATEGORIES : CATEGORIES;
+    return cats.find((c) => c.id === categoryId);
+  },
 
-  fetchCategoriesFromBackend: async (): Promise<TravelCategory[]> => {
+  getCategories: (lang?: string) => {
+    return resolveCourseLanguage(lang) === 'hi' ? HINDI_CATEGORIES : CATEGORIES;
+  },
+
+  fetchCategoriesFromBackend: async (lang?: string): Promise<TravelCategory[]> => {
+    if (resolveCourseLanguage(lang) === 'hi') {
+      return HINDI_CATEGORIES;
+    }
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/v1/phrases/categories`);
       if (res.ok) {
         const data = await res.json();
         if (data.categories && Array.isArray(data.categories)) {
-          // Ensure Core Basics is always available at the front of the learning path
           const hasBasics = data.categories.some((c: TravelCategory) => c.id === 'basics');
           const merged = hasBasics ? data.categories : [CATEGORIES[0], ...data.categories];
           return merged.map((cat: TravelCategory) => {
@@ -978,7 +1002,9 @@ export const survivalService = {
     return CATEGORIES;
   },
 
-  getPacks: (): PhrasePack[] => PHRASE_PACKS,
+  getPacks: (lang?: string): PhrasePack[] => {
+    return resolveCourseLanguage(lang) === 'hi' ? HINDI_PHRASE_PACKS : PHRASE_PACKS;
+  },
 };
 
 // Aliases for compatibility

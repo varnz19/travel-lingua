@@ -377,12 +377,194 @@ export interface RoleplayAIResponse {
   isLiveServer: boolean;
 }
 
-export const simulationService = {
-  getScenarios: async (): Promise<Scenario[]> => {
-    return Object.values(SCENARIOS_DATA);
+const HINDI_SCENARIOS_DATA: Record<string, Scenario> = {
+  restaurant: {
+    key: 'restaurant',
+    title: 'Restaurant Order',
+    icon: '🍛',
+    difficulty: 'Beginner',
+    points: 50,
+    startNode: 'start',
+    nodes: {
+      start: {
+        text: 'Namaste! Welcome to Spice Darbar. Ready to order?',
+        options: [
+          { text: 'Yes, I would like paneer tikka, please.', nextNode: 'drinks', xp: 15 },
+          { text: 'Can I see the menu, please? (Menu dikhaiye)', nextNode: 'menu', xp: 10 },
+          { text: 'Make it less spicy, please. (Kam mirch rakhiye)', nextNode: 'spice', xp: 20 },
+        ],
+      },
+      menu: {
+        text: 'Sure! Here is the English & Hindi menu. What would you like?',
+        options: [
+          { text: 'Dhanyavaad. I will have butter naan and dal.', nextNode: 'drinks', xp: 15 },
+          { text: 'What is special today?', nextNode: 'recommend', xp: 20 },
+        ],
+      },
+      recommend: {
+        text: 'Our Masala Dosa and Masala Chai are very popular!',
+        options: [{ text: 'Perfect, I will have that.', nextNode: 'drinks', xp: 15 }],
+      },
+      spice: {
+        text: 'Of course, we will prepare it mild with no green chili. Anything else?',
+        options: [{ text: 'Haan, sounds great!', nextNode: 'drinks', xp: 20 }],
+      },
+      drinks: {
+        text: 'Bahut accha! Would you like a drink with that?',
+        options: [
+          { text: 'Bottled water, please. (Botal band paani dijiye)', nextNode: 'end', xp: 10 },
+          { text: 'One masala chai, please. (Ek chai dijiye)', nextNode: 'end', xp: 20 },
+        ],
+      },
+      end: {
+        text: 'Theek hai! Your order will be ready in 5 minutes. Dhanyavaad!',
+        options: [],
+      },
+    },
   },
-  getScenario: async (key: string): Promise<Scenario | null> => {
-    return SCENARIOS_DATA[key] || null;
+  taxi: {
+    key: 'taxi',
+    title: 'Auto & Taxi Ride',
+    icon: '🛺',
+    difficulty: 'Beginner',
+    points: 40,
+    startNode: 'start',
+    nodes: {
+      start: {
+        text: 'Namaste ji! Where would you like to go today?',
+        options: [
+          { text: 'To New Delhi Station, please.', nextNode: 'station', xp: 15 },
+          { text: 'Could you take me to the airport?', nextNode: 'airport', xp: 15 },
+        ],
+      },
+      station: {
+        text: 'New Delhi Station, understood. Please sit — shall I turn on the meter?',
+        options: [
+          { text: 'Yes, go by the meter, please. (Meter se chaliye)', nextNode: 'arrived', xp: 20 },
+          { text: 'How much will it cost? (Kitna kiraya hoga?)', nextNode: 'arrived', xp: 15 },
+        ],
+      },
+      airport: {
+        text: 'Indira Gandhi Airport, right? Terminal 3 for international flights?',
+        options: [
+          { text: 'Haan, Terminal 3, please.', nextNode: 'arrived', xp: 15 },
+          { text: 'Domestic Terminal 2, please.', nextNode: 'arrived', xp: 15 },
+        ],
+      },
+      arrived: {
+        text: 'We have arrived! That will be 350 rupees.',
+        options: [
+          { text: 'Do you take UPI or card?', nextNode: 'end', xp: 20 },
+          { text: 'Here is 400 rupees. Dhanyavaad!', nextNode: 'end', xp: 15 },
+        ],
+      },
+      end: {
+        text: 'Shukriya! Have a safe and happy journey!',
+        options: [],
+      },
+    },
+  },
+  hotel: SCENARIOS_DATA.hotel,
+  airport: SCENARIOS_DATA.airport,
+  immigration: {
+    ...SCENARIOS_DATA.immigration,
+    nodes: {
+      ...SCENARIOS_DATA.immigration.nodes,
+      start: {
+        text: 'Namaste. What is the purpose of your visit to India?',
+        options: SCENARIOS_DATA.immigration.nodes.start.options,
+      },
+      address: {
+        text: 'Where will you be staying during your trip?',
+        options: [{ text: 'At the Taj Palace Hotel in New Delhi.', nextNode: 'end', xp: 20 }],
+      },
+      end: {
+        text: 'All set. Look at the camera... Welcome to India!',
+        options: [],
+      },
+    },
+  },
+  shopping: {
+    key: 'shopping',
+    title: 'Bazaar Shopping',
+    icon: '🛍️',
+    difficulty: 'Beginner',
+    points: 30,
+    startNode: 'start',
+    nodes: {
+      start: {
+        text: 'Namaste! Welcome to Jaipur Bazaar. Looking for anything special?',
+        options: [
+          { text: 'I am looking for Darjeeling tea & spices.', nextNode: 'tea', xp: 15 },
+          { text: 'Main bas dekh raha hoon (Just browsing).', nextNode: 'end', xp: 15 },
+        ],
+      },
+      tea: {
+        text: 'We have fresh Assam and Darjeeling tea boxes right here.',
+        options: [{ text: 'Yah kitne ka hai? (How much is this?)', nextNode: 'buy', xp: 20 }],
+      },
+      buy: {
+        text: 'It is 450 rupees per box.',
+        options: [{ text: 'I will take two boxes, please.', nextNode: 'end', xp: 20 }],
+      },
+      end: {
+        text: 'Bahut accha! Let us pack that up for you at the counter.',
+        options: [],
+      },
+    },
+  },
+  pharmacy: SCENARIOS_DATA.pharmacy,
+  emergency: SCENARIOS_DATA.emergency,
+  directions: {
+    key: 'directions',
+    title: 'Asking Directions',
+    icon: '🗺️',
+    difficulty: 'Beginner',
+    points: 30,
+    startNode: 'start',
+    nodes: {
+      start: {
+        text: 'Suniye — can I help you find something?',
+        options: [
+          { text: 'Haan, metro station kahaan hai? (Where is the metro?)', nextNode: 'subway', xp: 20 },
+          { text: 'Where is India Gate from here?', nextNode: 'temple', xp: 15 },
+        ],
+      },
+      subway: {
+        text: 'Seedhe jaaiye (go straight) for two minutes, then turn left.',
+        options: [{ text: 'Bahut dhanyavaad! (Thank you very much!)', nextNode: 'end', xp: 15 }],
+      },
+      temple: {
+        text: 'India Gate is a 10-minute walk straight down this avenue.',
+        options: [{ text: 'Kya yah door hai? (Is it far?)', nextNode: 'far', xp: 15 }],
+      },
+      far: {
+        text: 'Nahi, very close — you will see the arch right ahead.',
+        options: [{ text: 'Theek hai, dhanyavaad!', nextNode: 'end', xp: 10 }],
+      },
+      end: {
+        text: 'Koi baat nahi! Enjoy exploring!',
+        options: [],
+      },
+    },
+  },
+};
+
+function pickScenarioSet(lang?: string): Record<string, Scenario> {
+  const norm = (lang || '').trim().toLowerCase();
+  if (norm === 'hi' || norm === 'hindi') {
+    return HINDI_SCENARIOS_DATA;
+  }
+  return SCENARIOS_DATA;
+}
+
+export const simulationService = {
+  getScenarios: async (lang?: string): Promise<Scenario[]> => {
+    return Object.values(pickScenarioSet(lang));
+  },
+  getScenario: async (key: string, lang?: string): Promise<Scenario | null> => {
+    const map = pickScenarioSet(lang);
+    return map[key] || SCENARIOS_DATA[key] || null;
   },
   sendRoleplayMessage: async (
     scenarioId: string,

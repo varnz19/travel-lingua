@@ -99,10 +99,11 @@ export default function SignupScreen() {
 
   const languages = [
     { name: 'Japanese', flag: '🇯🇵', bg: T.yellowSoft },
+    { name: 'Hindi', flag: '🇮🇳', bg: T.mintSoft },
     { name: 'Spanish', flag: '🇪🇸', bg: T.pinkSoft },
     { name: 'French', flag: '🇫🇷', bg: T.violetSoft },
-    { name: 'German', flag: '🇩🇪', bg: T.mintSoft },
-    { name: 'Italian', flag: '🇮🇹', bg: T.skySoft },
+    { name: 'German', flag: '🇩🇪', bg: T.skySoft },
+    { name: 'Italian', flag: '🇮🇹', bg: T.yellowSoft },
   ];
 
   const filteredCountries = COUNTRY_CODES.filter(
@@ -653,6 +654,14 @@ export default function SignupScreen() {
                         onPress={() => {
                           HapticsManager.light();
                           setSelectedLang(lang.name);
+                          if (lang.name === 'Hindi' && destination === 'Tokyo, Japan') {
+                            setDestination('New Delhi, India');
+                          } else if (
+                            lang.name === 'Japanese' &&
+                            destination === 'New Delhi, India'
+                          ) {
+                            setDestination('Tokyo, Japan');
+                          }
                         }}
                       >
                         <Text style={styles.languageFlag}>{lang.flag}</Text>

@@ -14,6 +14,7 @@ export interface TTSOptions {
 
 const LANGUAGE_LOCALE_MAP: Record<string, string> = {
   ja: 'ja-JP',
+  hi: 'hi-IN',
   en: 'en-US',
   es: 'es-ES',
   fr: 'fr-FR',
@@ -70,6 +71,10 @@ class TTSService {
    */
   public detectLanguageFromText(text: string, fallbackLang: string = 'ja'): string {
     if (!text) return fallbackLang;
+    // Check Hindi Devanagari (\u0900-\u097F)
+    const hasDevanagari = /[\u0900-\u097f]/.test(text);
+    if (hasDevanagari) return 'hi';
+
     // Check Japanese Kana and Kanji (Hiragana \u3040-\u309F, Katakana \u30A0-\u30FF, CJK Unified \u4E00-\u9FFF)
     const hasJapanese = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(text);
     if (hasJapanese) return 'ja';

@@ -27,6 +27,8 @@ FLORES_200_CODES: Dict[str, str] = {
 MARIAN_MT_MODELS: Dict[tuple, str] = {
     ("en", "ja"): "Helsinki-NLP/opus-mt-en-jap",
     ("ja", "en"): "Helsinki-NLP/opus-mt-jap-en",
+    ("en", "hi"): "Helsinki-NLP/opus-mt-en-hi",
+    ("hi", "en"): "Helsinki-NLP/opus-mt-hi-en",
     ("en", "es"): "Helsinki-NLP/opus-mt-en-es",
     ("es", "en"): "Helsinki-NLP/opus-mt-es-en",
     ("en", "fr"): "Helsinki-NLP/opus-mt-en-fr",
@@ -137,3 +139,70 @@ def kana_to_romaji(text: str) -> str:
             res.append(text[i])
             i += 1
     return "".join(res).strip()
+
+
+DEVANAGARI_CONSONANTS: Dict[str, str] = {
+    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "ng",
+    "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "ny",
+    "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n",
+    "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+    "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m",
+    "य": "y", "र": "r", "ल": "l", "व": "v",
+    "श": "sh", "ष": "sh", "स": "s", "ह": "h",
+    "क़": "q", "ख़": "kh", "ग़": "gh", "ज़": "z", "ड़": "r", "ढ़": "rh", "फ़": "f",
+}
+
+DEVANAGARI_VOWELS: Dict[str, str] = {
+    "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo",
+    "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au",
+}
+
+DEVANAGARI_MATRAS: Dict[str, str] = {
+    "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo",
+    "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au",
+    "ॉ": "o", "ॅ": "e",
+}
+
+
+def devanagari_to_roman(text: str) -> str:
+    """Transliterates Hindi Devanagari script into readable Romanized Hindi."""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        # Combine base consonant + nukta if split
+        if i + 1 < n and text[i + 1] == "़" and (ch + "़") in DEVANAGARI_CONSONANTS:
+            ch = ch + "़"
+            i += 1
+
+        if ch in DEVANAGARI_CONSONANTS:
+            base = DEVANAGARI_CONSONANTS[ch]
+            next_ch = text[i + 1] if i + 1 < n else ""
+            if next_ch == "्":
+                out.append(base)
+                i += 2
+                continue
+            elif next_ch in DEVANAGARI_MATRAS:
+                out.append(base + DEVANAGARI_MATRAS[next_ch])
+                i += 2
+                continue
+            else:
+                # Word-final schwa deletion in spoken Hindi
+                is_word_end = (i + 1 == n) or (not ("\u0900" <= next_ch <= "\u097F"))
+                out.append(base if is_word_end else base + "a")
+                i += 1
+                continue
+        elif ch in DEVANAGARI_VOWELS:
+            out.append(DEVANAGARI_VOWELS[ch])
+        elif ch in ("ं", "ँ"):
+            out.append("n")
+        elif ch == "ः":
+            out.append("h")
+        elif ch == "।":
+            out.append(".")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out).strip()
+

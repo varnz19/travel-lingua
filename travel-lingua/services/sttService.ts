@@ -14,6 +14,7 @@ export interface STTOptions {
 
 const LANGUAGE_LOCALE_MAP: Record<string, string> = {
   ja: 'ja-JP',
+  hi: 'hi-IN',
   en: 'en-US',
   es: 'es-ES',
   fr: 'fr-FR',

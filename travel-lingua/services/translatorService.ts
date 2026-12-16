@@ -160,6 +160,44 @@ const MULTILANG_DICTIONARY: Record<string, Record<string, { trans: string; pron?
     "where is the restroom": { trans: "洗手间在哪里？", pron: "Xǐshǒujiān zài nǎlǐ?" },
     "water please": { trans: "请给我水", pron: "Qǐng gěi wǒ shuǐ" },
   },
+  hi: {
+    hello: { trans: "नमस्ते (Namaste)", pron: "nah-mahs-teh" },
+    hi: { trans: "नमस्ते (Namaste)", pron: "nah-mahs-teh" },
+    "thank you": { trans: "धन्यवाद (Dhanyavaad)", pron: "dhahn-yah-vaad" },
+    thanks: { trans: "शुक्रिया (Shukriya)", pron: "shoo-kree-yaa" },
+    please: { trans: "कृपया (Kripya)", pron: "krip-yaa" },
+    sorry: { trans: "माफ़ कीजिए (Maaf kijiye)", pron: "maaf kee-jee-yeh" },
+    "excuse me": { trans: "सुनिए / माफ़ कीजिए", pron: "soo-nee-yeh / maaf kee-jee-yeh" },
+    "water please": { trans: "कृपया पानी दीजिए (Kripya paani dijiye)", pron: "krip-yaa paa-nee dee-jee-yeh" },
+    water: { trans: "पानी (Paani)", pron: "paa-nee" },
+    "where is the restroom": { trans: "वॉशरूम कहाँ है? (Washroom kahaan hai?)", pron: "wash-room kah-haan hai" },
+    "where is the station": { trans: "रेलवे स्टेशन कहाँ है?", pron: "railway station kah-haan hai" },
+    "where is the train station": { trans: "रेलवे स्टेशन कहाँ है?", pron: "railway station kah-haan hai" },
+    "how much is this": { trans: "यह कितने का है? (Yah kitne ka hai?)", pron: "yah kit-neh kaa hai" },
+    "the bill please": { trans: "कृपया बिल ले आइए", pron: "krip-yaa bill leh aa-ee-yeh" },
+    "help me": { trans: "मेरी मदद कीजिए!", pron: "meh-ree mah-dahd kee-jee-yeh" },
+  },
+};
+
+const HI_TO_EN_DICTIONARY: Record<string, { trans: string; pron: string }> = {
+  "नमस्ते": { trans: "Hello / Greetings", pron: "nah-mahs-teh" },
+  "धन्यवाद": { trans: "Thank you", pron: "dhahn-yah-vaad" },
+  "शुक्रिया": { trans: "Thank you", pron: "shoo-kree-yaa" },
+  "माफ़ कीजिए": { trans: "Excuse me / I am sorry", pron: "maaf kee-jee-yeh" },
+  "हाँ": { trans: "Yes", pron: "haan" },
+  "नहीं": { trans: "No", pron: "nah-hee" },
+  "कृपया पानी दीजिए": { trans: "Water, please", pron: "krip-yaa paa-nee dee-jee-yeh" },
+  "पानी": { trans: "Water", pron: "paa-nee" },
+  "यह कितने का है": { trans: "How much is this?", pron: "yah kit-neh kaa hai" },
+  "रेलवे स्टेशन कहाँ है": { trans: "Where is the train station?", pron: "railway station kah-haan hai" },
+  "वॉशरूम कहाँ है": { trans: "Where is the restroom?", pron: "wash-room kah-haan hai" },
+  "मेरी मदद कीजिए": { trans: "Please help me!", pron: "meh-ree mah-dahd kee-jee-yeh" },
+  namaste: { trans: "Hello / Greetings", pron: "nah-mahs-teh" },
+  dhanyavaad: { trans: "Thank you", pron: "dhahn-yah-vaad" },
+  shukriya: { trans: "Thank you", pron: "shoo-kree-yaa" },
+  "maaf kijiye": { trans: "Excuse me / Sorry", pron: "maaf kee-jee-yeh" },
+  "kripya paani dijiye": { trans: "Water, please", pron: "krip-yaa paa-nee dee-jee-yeh" },
+  "yah kitne ka hai": { trans: "How much is this?", pron: "yah kit-neh kaa hai" },
 };
 
 export const translatorService = {
@@ -208,6 +246,23 @@ export const translatorService = {
       for (const [key, val] of Object.entries(JA_TO_EN_DICTIONARY)) {
         if (text.includes(key) || clean.includes(key)) {
           return { translatedText: val.trans, pronunciation: val.pron, source: 'ja', target: 'en' };
+        }
+      }
+    }
+
+    // 1b. Hindi to English
+    if (source === 'hi' && target === 'en') {
+      if (HI_TO_EN_DICTIONARY[text.trim()]) {
+        const item = HI_TO_EN_DICTIONARY[text.trim()];
+        return { translatedText: item.trans, pronunciation: item.pron, source: 'hi', target: 'en' };
+      }
+      if (HI_TO_EN_DICTIONARY[clean]) {
+        const item = HI_TO_EN_DICTIONARY[clean];
+        return { translatedText: item.trans, pronunciation: item.pron, source: 'hi', target: 'en' };
+      }
+      for (const [key, val] of Object.entries(HI_TO_EN_DICTIONARY)) {
+        if (text.includes(key) || clean.includes(key)) {
+          return { translatedText: val.trans, pronunciation: val.pron, source: 'hi', target: 'en' };
         }
       }
     }

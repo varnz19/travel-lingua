@@ -65,12 +65,13 @@ const getScenarioIcon = (key: string, size: number, color: string) => {
 
 export default function SimulateScreen() {
   const router = useRouter();
-  const { simulationsCompleted = 0 } = useContext(ProfileContext);
+  const { simulationsCompleted = 0, learningLanguage = 'Japanese' } =
+    useContext(ProfileContext);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
 
   useEffect(() => {
-    simulationService.getScenarios().then(setScenarios);
-  }, []);
+    simulationService.getScenarios(learningLanguage).then(setScenarios);
+  }, [learningLanguage]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -95,7 +96,9 @@ export default function SimulateScreen() {
           <View style={styles.header}>
             <Text style={styles.title}>Roleplay Dialogues</Text>
             <Text style={styles.subtitle}>
-              Branching real-world conversations for Japanese counters, taxis, and hotels.
+              Branching real-world conversations for{' '}
+              {learningLanguage === 'Hindi' ? 'Indian' : 'Japanese'} counters,
+              taxis, and hotels.
             </Text>
           </View>
 

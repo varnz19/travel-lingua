@@ -166,14 +166,59 @@ class DailyPhraseResponse(BaseModel):
     category: str
 
 
+DAILY_PHRASES_HINDI = [
+    {
+        "id": "dp_hi_1",
+        "japanese": "Namaste (नमस्ते)",
+        "english": "Hello / Respectful greetings",
+        "pronunciation": "nah-mahs-teh",
+        "audio_text": "नमस्ते",
+        "category": "etiquette"
+    },
+    {
+        "id": "dp_hi_2",
+        "japanese": "Bahut dhanyavaad (बहुत धन्यवाद)",
+        "english": "Thank you very much",
+        "pronunciation": "bah-hoot dhahn-yah-vaad",
+        "audio_text": "बहुत धन्यवाद",
+        "category": "etiquette"
+    },
+    {
+        "id": "dp_hi_3",
+        "japanese": "Kripya paani dijiye (कृपया पानी दीजिए)",
+        "english": "Water, please",
+        "pronunciation": "krip-yaa paa-nee dee-jee-yeh",
+        "audio_text": "कृपया पानी दीजिए",
+        "category": "dining"
+    },
+    {
+        "id": "dp_hi_4",
+        "japanese": "Yah kitne ka hai? (यह कितने का है?)",
+        "english": "How much does this cost?",
+        "pronunciation": "yah kit-neh kaa hai",
+        "audio_text": "यह कितने का है",
+        "category": "shopping"
+    },
+    {
+        "id": "dp_hi_5",
+        "japanese": "Metro station kahaan hai? (मेट्रो स्टेशन कहाँ है?)",
+        "english": "Where is the metro station?",
+        "pronunciation": "meh-troh stay-shun kah-haan hai",
+        "audio_text": "मेट्रो स्टेशन कहाँ है",
+        "category": "transit"
+    }
+]
+
+
 @router.get("/daily", response_model=DailyPhraseResponse, summary="Get Dynamic Daily Travel Phrase")
-async def get_daily_phrase():
+async def get_daily_phrase(lang: str = Query("ja", description="Target language code ('ja' or 'hi')")):
     """
     Returns dynamically selected travel phrase of the day from the backend.
     """
     import datetime
     day_of_year = datetime.datetime.now().timetuple().tm_yday
-    phrase = DAILY_PHRASES[day_of_year % len(DAILY_PHRASES)]
+    pool = DAILY_PHRASES_HINDI if (lang or "").lower().startswith("hi") else DAILY_PHRASES
+    phrase = pool[day_of_year % len(pool)]
     return DailyPhraseResponse(**phrase)
 
 

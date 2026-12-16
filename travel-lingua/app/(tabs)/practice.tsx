@@ -60,6 +60,7 @@ export interface LanguageOption {
 
 export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   { code: 'ja', name: 'Japanese', nativeName: '日本語', flag: '🇯🇵' },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳' },
   { code: 'en', name: 'English', nativeName: 'English', flag: '🇺🇸' },
   { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸' },
   { code: 'fr', name: 'French', nativeName: 'Français', flag: '🇫🇷' },
@@ -72,19 +73,24 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
 const QUICK_PAIRS = [
   { src: 'ja', tgt: 'en', label: '🇯🇵 JP → 🇺🇸 EN' },
   { src: 'en', tgt: 'ja', label: '🇺🇸 EN → 🇯🇵 JP' },
+  { src: 'hi', tgt: 'en', label: '🇮🇳 HI → 🇺🇸 EN' },
+  { src: 'en', tgt: 'hi', label: '🇺🇸 EN → 🇮🇳 HI' },
   { src: 'en', tgt: 'es', label: '🇺🇸 EN → 🇪🇸 ES' },
   { src: 'en', tgt: 'fr', label: '🇺🇸 EN → 🇫🇷 FR' },
-  { src: 'en', tgt: 'ko', label: '🇺🇸 EN → 🇰🇷 KO' },
 ];
 
 export default function TranslateScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const {
+    learningLanguage = 'Japanese',
     addSavedPhrase,
     savedPhrases = [],
     deleteSavedPhrase,
     recordPracticeResult,
   } = useContext(ProfileContext);
+
+  const preferredLangCode =
+    String(learningLanguage).toLowerCase() === 'hindi' ? 'hi' : 'ja';
 
   const [activeSegment, setActiveSegment] = useState<'text' | 'camera' | 'saved'>(
     params.mode === 'camera' ? 'camera' : 'text'
@@ -96,8 +102,13 @@ export default function TranslateScreen() {
     }
   }, [params.mode]);
 
-  const [sourceLang, setSourceLang] = useState<string>('ja');
+  const [sourceLang, setSourceLang] = useState<string>(preferredLangCode);
   const [targetLang, setTargetLang] = useState<string>('en');
+
+  useEffect(() => {
+    setSourceLang(preferredLangCode);
+    setTargetLang('en');
+  }, [preferredLangCode]);
   const [langPickerModal, setLangPickerModal] = useState<'source' | 'target' | null>(
     null
   );
@@ -328,7 +339,10 @@ export default function TranslateScreen() {
     setPracticeFeedback('');
     setLastSpokenText('');
 
-    const targetText = translatedText || inputText || 'Arigatou gozaimasu';
+    const targetText =
+      translatedText ||
+      inputText ||
+      (targetLang === 'hi' ? 'Dhanyavaad' : 'Arigatou gozaimasu');
 
     await sttService.startListening({
       language: targetLang,
@@ -585,10 +599,11 @@ export default function TranslateScreen() {
           setIsSaved(false);
           resultFadeAnim.setValue(1);
         } else {
+          const detected = (result.detectedLanguage as any) || preferredLangCode;
           const translationRes = await translatorService.translate(
             result.extractedText,
-            (result.detectedLanguage as any) || 'ja',
-            targetLang === 'ja' ? 'en' : targetLang
+            detected,
+            targetLang === detected ? 'en' : targetLang
           );
           setTranslatedText(translationRes.translatedText);
           setPronunciation(translationRes.pronunciation || '');
@@ -740,6 +755,8 @@ export default function TranslateScreen() {
                       ? `Listening in ${getLangObj(sourceLang).name}...`
                       : sourceLang === 'ja'
                       ? 'Type Japanese or romaji (e.g. すみません, Eki wa doko desu ka)...'
+                      : sourceLang === 'hi'
+                      ? 'Type Hindi or Hinglish (e.g. नमस्ते, Yah kitne ka hai)...'
                       : `Type ${getLangObj(sourceLang).name} text...`
                   }
                   placeholderTextColor={isDictating ? T.violetDark : T.slateMuted}

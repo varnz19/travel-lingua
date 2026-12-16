@@ -159,7 +159,7 @@ export default function ProfileScreen() {
       id: 'b2',
       title: 'Itinerary Set',
       desc: 'Configured trip details',
-      icon: '🇯🇵',
+      icon: learningLanguage === 'Hindi' ? '🇮🇳' : '🇯🇵',
       unlocked: !!trip?.destination,
     },
     {
@@ -480,11 +480,49 @@ export default function ProfileScreen() {
 
                 <View style={styles.fieldGroup}>
                   <Text style={styles.fieldLabel}>LEARNING LANGUAGE</Text>
+                  <View style={[styles.chipsWrap, { marginBottom: 8 }]}>
+                    {['Japanese', 'Hindi'].map((langOpt) => {
+                      const isSelected = editLanguage === langOpt;
+                      return (
+                        <TouchableOpacity
+                          key={langOpt}
+                          style={[
+                            styles.styleChip,
+                            isSelected && styles.styleChipSelected,
+                          ]}
+                          onPress={() => {
+                            HapticsManager.light();
+                            setEditLanguage(langOpt);
+                            if (
+                              langOpt === 'Hindi' &&
+                              editDestination.trim() === 'Tokyo, Japan'
+                            ) {
+                              setEditDestination('New Delhi, India');
+                            } else if (
+                              langOpt === 'Japanese' &&
+                              editDestination.trim() === 'New Delhi, India'
+                            ) {
+                              setEditDestination('Tokyo, Japan');
+                            }
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.styleChipText,
+                              isSelected && styles.styleChipTextSelected,
+                            ]}
+                          >
+                            {langOpt === 'Hindi' ? '🇮🇳 Hindi' : '🇯🇵 Japanese'}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                   <TextInput
                     style={styles.fieldInput}
                     value={editLanguage}
                     onChangeText={setEditLanguage}
-                    placeholder="Japanese"
+                    placeholder="Japanese or Hindi"
                     placeholderTextColor={T.slateMuted}
                   />
                 </View>
@@ -588,12 +626,20 @@ export default function ProfileScreen() {
                 <Text style={[styles.sectionHeading, { fontSize: 16, marginTop: 18 }]}>
                   Essential Phrases Highlighted
                 </Text>
-                {[
-                  { text: 'Konnichiwa (Hello)', category: 'Introduction' },
-                  { text: 'Mizu o kudasai (Water, please)', category: 'Food & Drinks' },
-                  { text: 'Eki wa doko desu ka? (Where is the station?)', category: 'Transit' },
-                  { text: 'Okaikei o onegaishimasu (The check, please)', category: 'Dining' },
-                ].map((item) => (
+                {(learningLanguage === 'Hindi'
+                  ? [
+                      { text: 'Namaste (नमस्ते) — Hello', category: 'Introduction' },
+                      { text: 'Paani dijiye (पानी दीजिए) — Water, please', category: 'Food & Drinks' },
+                      { text: 'Station kahaan hai? (स्टेशन कहाँ है?) — Where is the station?', category: 'Transit' },
+                      { text: 'Bill laaiye (बिल लाइए) — Bring the bill', category: 'Dining' },
+                    ]
+                  : [
+                      { text: 'Konnichiwa (Hello)', category: 'Introduction' },
+                      { text: 'Mizu o kudasai (Water, please)', category: 'Food & Drinks' },
+                      { text: 'Eki wa doko desu ka? (Where is the station?)', category: 'Transit' },
+                      { text: 'Okaikei o onegaishimasu (The check, please)', category: 'Dining' },
+                    ]
+                ).map((item) => (
                   <View key={item.text} style={styles.recapListRow}>
                     <CheckCircle2 size={16} color={T.slate} strokeWidth={2.6} />
                     <View style={{ flex: 1, paddingLeft: 10 }}>
